@@ -1,0 +1,1061 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Watch Teardown</title>
+<meta name="description" content="An ETA 6497-1 pocket-watch movement, modelled part by part in Blender and taken apart on scroll with anime.js and three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #121110;
+    --ink: #f3efe9;
+    --muted: #8f8982;
+    --line: #f3efe929;
+    --gold: #e2b56a;
+    --red: #ff5a45;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font-family: "Space Grotesk", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1;
+    background: radial-gradient(120% 90% at 62% 42%, #2a2724 0%, #1a1816 38%, #0d0c0b 100%);
+  }
+  #gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
+
+  #labels { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+  #labels svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #labels polyline { fill: none; stroke: var(--ink); stroke-width: 1; }
+  #labels circle { fill: var(--ink); }
+  .label {
+    position: absolute; left: 0; top: 0; white-space: nowrap;
+    font: 500 11px/1 "JetBrains Mono", monospace; letter-spacing: .06em; text-transform: uppercase;
+    padding: 2px 0; will-change: transform, opacity; opacity: 0; text-shadow: 0 1px 6px #000;
+  }
+  .label { transition: color .25s; }
+  #labels.focus .label:not(.hot) { color: var(--muted); }
+  #labels.focus polyline:not(.hot) { opacity: .25 !important; }
+  .label.hot { color: var(--gold); }
+  .label b { color: var(--gold); font-weight: 500; margin-right: 8px; }
+
+  header.hud {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 22px 28px; pointer-events: none; font: 500 11px/1.6 "JetBrains Mono", monospace; letter-spacing: .06em; text-transform: uppercase;
+  }
+  header.hud .brand { font: 600 17px/1 "Space Grotesk", sans-serif; letter-spacing: -.01em; text-transform: none; }
+  header.hud .brand i { font-style: normal; color: var(--gold); }
+  header.hud .spec { text-align: right; color: var(--muted); }
+  footer.hud {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
+    padding: 20px 28px; font: 500 11px/1.6 "JetBrains Mono", monospace; letter-spacing: .06em; text-transform: uppercase; pointer-events: none;
+  }
+  footer.hud .clock { font: 500 24px/1.1 "JetBrains Mono", monospace; letter-spacing: 0; }
+  footer.hud .muted { color: var(--muted); }
+  .progress { position: relative; width: min(240px, 40vw); height: 1px; background: var(--line); margin-top: 10px; margin-left: auto; }
+  .progress i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: var(--gold); }
+  button.speed {
+    pointer-events: auto; cursor: pointer; font: inherit; text-transform: inherit; letter-spacing: inherit; color: var(--ink);
+    background: #0006; border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; transition: border-color .2s, background .2s;
+  }
+  button.speed:hover { border-color: var(--ink); }
+  button.speed[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+  #track { position: relative; z-index: 0; height: 1300vh; pointer-events: none; }
+  #captions { position: fixed; left: 64px; top: 46%; transform: translateY(-50%); width: min(400px, calc(100vw - 96px)); z-index: 1; pointer-events: none; }
+  .chapter { position: absolute; left: 0; top: 0; width: 100%; transform: translateY(-50%); opacity: 0; visibility: hidden; }
+  .chapter .kicker { font: 500 11px/1 "JetBrains Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+  .chapter .kicker b { color: var(--gold); font-weight: 500; margin-right: 10px; }
+  .chapter h2 { font: 600 40px/1.02 "Space Grotesk", sans-serif; letter-spacing: -.03em; margin: 0 0 16px; text-shadow: 0 2px 24px #000a; }
+  .chapter p { font-size: 16px; line-height: 1.5; margin: 0; color: var(--muted); max-width: 36ch; }
+  .chapter.hero { width: min(520px, calc(100vw - 96px)); }
+  .chapter.hero h2 { font-size: clamp(42px, 4.6vw, 66px); line-height: .98; }
+  .chapter.hero p { font-size: 18px; }
+  .chapter.final h2 { font: italic 500 clamp(40px, 4.2vw, 60px)/1 "Cormorant Garamond", serif; letter-spacing: 0; }
+  .scroll-hint { margin-top: 26px; display: inline-flex; gap: 10px; align-items: center; font: 500 11px/1 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .08em; border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; }
+
+  #dots { position: fixed; right: 26px; top: 50%; transform: translateY(-50%); z-index: 3; display: flex; flex-direction: column; gap: 14px; }
+  #dots button { all: unset; cursor: pointer; display: flex; align-items: center; justify-content: flex-end; gap: 10px; height: 14px; font: 500 10px/1 "JetBrains Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #dots button i { display: block; width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--muted); transition: background .3s, border-color .3s, transform .3s; }
+  #dots button span { opacity: 0; transform: translateX(6px); transition: opacity .25s, transform .25s; }
+  #dots button:hover span, #dots button:focus-visible span { opacity: 1; transform: none; }
+  #dots button[aria-current="true"] i { background: var(--gold); border-color: var(--gold); transform: scale(1.35); }
+  #dots button[aria-current="true"] { color: var(--ink); }
+  .chapter h2 .w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .08em; margin-bottom: -.08em; }
+  .chapter h2 .c { display: inline-block; will-change: transform; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; z-index: 5; background: var(--bg); color: var(--muted); font: 500 11px "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .08em; transition: opacity .6s; }
+  #loading.gone { opacity: 0; pointer-events: none; }
+
+  @media (max-width: 820px) {
+    header.hud { padding: 16px 18px; }
+    header.hud .spec { display: none; }
+    footer.hud { padding: 14px 18px; }
+    footer.hud .clock { font-size: 18px; }
+    #captions { left: 18px; top: auto; bottom: 104px; transform: none; width: calc(100vw - 36px); }
+    .chapter { top: auto; bottom: 0; transform: none; }
+    .chapter h2 { font-size: 26px; margin-bottom: 10px; }
+    .chapter p { font-size: 14px; }
+    .chapter.hero h2 { font-size: 40px; }
+    .chapter.hero p { font-size: 15px; }
+    .scroll-hint { display: none; }
+    .label { font-size: 9px; }
+    #dots { right: 10px; gap: 10px; }
+    #dots button span { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"><svg id="leaders"></svg></div>
+<div id="loading">Assembling movement</div>
+
+<header class="hud">
+  <div>
+    <div class="brand">Pocket Watch Teardown<i>.</i></div>
+    <div style="color:var(--muted);margin-top:8px">ETA 6497-1 &middot; Lépine</div>
+  </div>
+  <div class="spec">16&frac12;&#8242;&#8242;&#8242; &middot; &Oslash; 36.60 mm &middot; H 4.50 mm<br>17 jewels &middot; 18,000 A/h &middot; 46 h reserve</div>
+</header>
+
+<footer class="hud">
+  <div>
+    <div class="muted">Movement time</div>
+    <div class="clock" id="clock">00:00:00</div>
+    <div class="muted" id="beats">0 beats</div>
+  </div>
+  <div style="text-align:right">
+    <button class="speed" id="speed" aria-pressed="false" title="Slow the movement down so the escapement is visible">Slow motion</button>
+    <div class="progress"><i id="bar"></i></div>
+  </div>
+</footer>
+
+<main id="track"></main>
+<nav id="dots" aria-label="Chapters"></nav>
+<div id="captions">
+  <section class="chapter hero" data-at="0">
+    <div class="kicker"><b>&bull;</b>Calibre 6497-1</div>
+    <h2>Sixteen and a half lines.</h2>
+    <p>A Swiss pocket-watch movement, rebuilt part by part from ETA's technical drawings. Every wheel turns at its real ratio, and the hands show your time.</p>
+    <div class="scroll-hint">Scroll to take it apart</div>
+  </section>
+  <section class="chapter" data-at="OPEN">
+    <div class="kicker"><b>01</b>The front</div>
+    <h2>Bezel, crystal, hands, dial.</h2>
+    <p>The bezel snaps off with its domed crystal. The blued Breguet hands pull straight up off their pipes, then the enamel dial lifts away on its two feet.</p>
+  </section>
+  <section class="chapter" data-at="TURN">
+    <div class="kicker"><b>02</b>The case</div>
+    <h2>Turn it over, open the back.</h2>
+    <p>An engine-turned caseback swings on its hinge, then the engraved dust cover. The crown and stem come out, and the movement drops free of the case.</p>
+  </section>
+  <section class="chapter" data-at="FLAT">
+    <div class="kicker"><b>03</b>The movement</div>
+    <h2>36.6 millimetres of bridges.</h2>
+    <p>Geneva stripes on the bridges, perlage on the plate, sunburst on the winding wheels. Blued screws, seventeen rubies, gold-filled engravings.</p>
+  </section>
+  <section class="chapter" data-at="EXPLODE">
+    <div class="kicker"><b>04</b>Service order</div>
+    <h2>Taken down the way a watchmaker would.</h2>
+    <p>Balance first, then the pallet fork, the winding wheels, the bridges, the gear train and the mainspring. The crown wheel screw is left-hand thread, so it turns the other way.</p>
+  </section>
+  <section class="chapter" data-at="LABELS">
+    <div class="kicker"><b>05</b>Still running</div>
+    <h2>18,000 beats an hour.</h2>
+    <p>The balance swings 2.5 times a second. Each beat the escape wheel moves half a tooth, the fourth wheel turns once a minute and the centre wheel once an hour. Try slow motion.</p>
+  </section>
+  <section class="chapter final" data-at="FINAL">
+    <div class="kicker"><b>06</b>Engraved on the train bridge</div>
+    <h2>Time ticks down.</h2>
+    <p>Scroll back up and the same timeline runs in reverse, every screw back into its own hole.</p>
+  </section>
+</div>
+
+<script src="assets/watch.glb.js"></script>
+<script src="assets/tex.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+    "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+    "animejs": "https://cdn.jsdelivr.net/npm/animejs@5.1.0/dist/modules/index.js",
+    "animejs/adapters/three": "https://cdn.jsdelivr.net/npm/animejs@5.1.0/dist/modules/adapters/three/index.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createTimeline, onScroll, engine, cubicBezier, animate, createAnimatable, stagger, splitText, utils } from 'animejs';
+import 'animejs/adapters/three';
+
+engine.useDefaultMainLoop = false;
+const TAU = Math.PI * 2;
+const FIXED_Q = new URLSearchParams(location.search).has('fixedq');
+
+/* ================================================================== */
+/* Movement data (must match blender/build_watch.py)                    */
+/* ================================================================== */
+const R = 18.3;
+const n = (x, y) => [x * R, y * R];
+const POS = {
+  center: n(0, 0), third: n(-0.127, -0.326), fourth: n(0, -0.547), escape: n(0.24, -0.566),
+  pallet: n(0.371, -0.423), balance: n(0.538, -0.23), barrel: n(-0.45, 0.242), crownW: n(0, 0.586),
+};
+const TRAIN = { barrel: 84, centerPinion: 12, center: 80, thirdPinion: 10, third: 75, fourthPinion: 10, fourth: 80, escapePinion: 8, escape: 15 };
+const MOTION = { cannon: 10, minute: 30, minutePinion: 8, hour: 32 };
+const BEATS_PER_SEC = 18000 / 3600, BALANCE_AMPLITUDE = 270, LIFT_ANGLE = 44;
+const ENGRAVING = { r: 15.55, angle: -92.5 * Math.PI / 180, z: 2.95 };
+
+/* ================================================================== */
+/* Renderer, studio lighting                                            */
+/* ================================================================== */
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setClearColor(0x000000, 0);
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;      // VSM's blur passes cost ~3x more per update on integrated GPUs
+renderer.shadowMap.autoUpdate = false;
+let lastTlTime = -1, frameNo = 0, introRunning = true, allowDOF = false, lastActive = 0;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 2, 3000);
+
+// A photographic studio baked into an environment map. Soft boxes have graded falloff, so polished metal shows
+// broad reflections with soft edges; the floor and walls stay near black, like a macro table.
+function softbox(w, h) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(128, 128, 10, 128, 128, 128);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#e8e8e8'); g.addColorStop(0.85, '#7a7a7a'); g.addColorStop(1, '#000000');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function studioEnvironment() {
+  const env = new THREE.Scene();
+  env.background = new THREE.Color(0x060606);
+  const room = new THREE.Mesh(new THREE.SphereGeometry(120, 48, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'varying vec3 vP; void main(){ float h = normalize(vP).y; gl_FragColor = vec4(vec3(mix(0.006, 0.05, smoothstep(-0.2, 0.9, h))), 1.); }',
+  }));
+  env.add(room);
+  const sb = softbox();
+  const panel = (w, h, intensity, pos, tint = 0xffffff) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: sb, color: new THREE.Color(tint).multiplyScalar(intensity), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(0, 0, 0); env.add(m);
+  };
+  panel(90, 60, 5.0, [0, 60, 18]);                     // large overhead soft box
+  panel(60, 80, 7.0, [-62, 24, 40], 0xfff0e0);         // big warm key box, front left
+  panel(18, 90, 6.0, [64, 10, 10], 0xe4ecff);          // tall cool strip, right
+  panel(70, 18, 3.5, [0, 34, -66]);                    // rim strip behind
+  panel(40, 26, 2.2, [20, -40, 52]);                   // low card bouncing into the dial
+  const pm = new THREE.PMREMGenerator(renderer);
+  const rt = pm.fromScene(env, 0.02);
+  pm.dispose();
+  return rt.texture;
+}
+scene.environment = studioEnvironment();
+// The backdrop lives in the scene (not CSS), so the plain and the depth-of-field render paths look identical
+{
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(640, 270, 20, 640, 270, 760);
+  g.addColorStop(0, '#2a2724'); g.addColorStop(0.38, '#1a1816'); g.addColorStop(1, '#0d0c0b');
+  x.fillStyle = g; x.fillRect(0, 0, 1024, 640);
+  const bg = new THREE.CanvasTexture(c); bg.colorSpace = THREE.SRGBColorSpace;
+  scene.background = bg;
+  scene.backgroundIntensity = 0.85;   // tone mapping lifts it slightly; keep it close to the page colour
+}
+scene.environmentIntensity = 1.0;
+renderer.toneMappingExposure = 1.35;
+
+// One soft key only for contact shadows and a gentle modelling light; the look comes from the environment
+const key = new THREE.DirectionalLight(0xfff2e2, 0.9);
+key.position.set(-60, 90, 110);
+key.castShadow = true;
+key.shadow.mapSize.set(1536, 1536);
+key.shadow.camera.left = key.shadow.camera.bottom = -75;
+key.shadow.camera.right = key.shadow.camera.top = 75;
+key.shadow.camera.near = 10; key.shadow.camera.far = 400;
+key.shadow.bias = -0.0006;
+key.shadow.normalBias = 0.04;
+scene.add(key, key.target);
+
+/* ================================================================== */
+/* Materials: named in Blender, tuned here                              */
+/* ================================================================== */
+const TEX = window.__WATCH_TEX__ || {};
+const texLoader = new THREE.TextureLoader();
+const texCache = {};
+function tex(name, { srgb = false, repeat = false } = {}) {
+  if (!TEX[name]) return null;
+  const key = name + (srgb ? ':s' : '') + (repeat ? ':r' : '');
+  if (texCache[key]) return texCache[key];
+  const t = texLoader.load(TEX[name]);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 8;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.flipY = false;
+  return (texCache[key] = t);
+}
+const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
+// Anisotropy direction maps (RG = direction in UV tangent space, B = strength). UVs are planar per part and
+// centred on the part, so radial (sunburst) and circular (spun, snailed) brushing follow the part's own centre.
+const anisoCache = {};
+function anisoMap(kind, angleDeg = 0) {
+  const key = kind + angleDeg;
+  if (anisoCache[key]) return anisoCache[key];
+  const S = 256, d = new Uint8Array(S * S * 4), a = angleDeg * Math.PI / 180;
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const u = (i + 0.5) / S - 0.5, v = (j + 0.5) / S - 0.5, r = Math.hypot(u, v) || 1;
+    let x, y;
+    if (kind === 'radial') { x = u / r; y = v / r; }
+    else if (kind === 'circular') { x = -v / r; y = u / r; }
+    else { x = Math.cos(a); y = -Math.sin(a); }
+    const k = (j * S + i) * 4;
+    d[k] = (x * 0.5 + 0.5) * 255; d[k + 1] = (y * 0.5 + 0.5) * 255; d[k + 2] = 255; d[k + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
+  t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return (anisoCache[key] = t);
+}
+const GOLD = lin(1.0, 0.77, 0.34), RHODIUM = lin(0.8, 0.8, 0.79), STEEL = lin(0.63, 0.62, 0.6), GILT = lin(0.92, 0.66, 0.33);
+// glTF UVs run top-down, so with derivative tangents the normal map's green channel is negated
+function finish(o, nName, rName, nScale = 0.6) {
+  const nt = nName && tex(nName, { repeat: o.repeat }), rt = rName && tex(rName, { repeat: o.repeat });
+  if (nt) { o.normalMap = nt; o.normalScale = new THREE.Vector2(nScale, -nScale); }
+  if (rt) { o.roughnessMap = rt; o.roughness = 1; }          // the map carries the real roughness
+  delete o.repeat;
+  return o;
+}
+// Polishing wear for the gold case: a few long hairline scratches and faint haze, as on any real gold case under a macro lens
+function wearMap() {
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgb(30,30,30)'; x.fillRect(0, 0, S, S);                       // base roughness ~0.12
+  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 40; i++) {                                                // soft haze patches
+    const cx = r() * S, cy = r() * S, rad = 40 + r() * 140, al = 0.15 + r() * 0.2;
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+      const g = x.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, rad);
+      g.addColorStop(0, `rgba(70,70,70,${al})`); g.addColorStop(1, 'rgba(70,70,70,0)');
+      x.fillStyle = g; x.fillRect(0, 0, S, S);
+    }
+  }
+  x.lineCap = 'round';
+  for (let i = 0; i < 260; i++) {                                               // hairline scratches
+    const x0 = r() * S, y0 = r() * S, a = r() * Math.PI * 2, len = 20 + r() ** 2 * 300;
+    x.strokeStyle = `rgba(${90 + r() * 80},${90 + r() * 80},${90 + r() * 80},${0.25 + r() * 0.5})`;
+    x.lineWidth = 0.6 + r() * 1.2;
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {   // wrapped copies keep the map seamless
+      x.beginPath(); x.moveTo(x0 + ox, y0 + oy); x.quadraticCurveTo(x0 + ox + Math.cos(a + 0.3) * len * 0.5, y0 + oy + Math.sin(a + 0.3) * len * 0.5, x0 + ox + Math.cos(a) * len, y0 + oy + Math.sin(a) * len); x.stroke();
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1); t.anisotropy = 8;
+  return t;
+}
+const MATS = {
+  gold_case: () => new THREE.MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 1, roughnessMap: wearMap() }),
+  gold_satin: () => new THREE.MeshPhysicalMaterial({ ...finish({ color: GOLD, metalness: 1, roughness: 0.3 }, 'graining_n', null, 0.5), roughness: 0.2, anisotropy: 0.8, anisotropyMap: anisoMap('circular') }),   // lathe-turned inside of the covers
+  gold_guilloche: () => new THREE.MeshPhysicalMaterial(finish({ color: GOLD, metalness: 1, roughness: 0.2 }, 'guilloche_n', 'guilloche_r', 0.45)),
+  plate_perlage: () => new THREE.MeshStandardMaterial(finish({ color: RHODIUM, metalness: 1, roughness: 0.3, repeat: true }, 'perlage_n', 'perlage_r', 0.22)),
+  bridge_cotes: () => new THREE.MeshPhysicalMaterial({ ...finish({ color: RHODIUM, metalness: 1, roughness: 0.22 }, 'cotes_n', 'cotes_r', 1.0), anisotropy: 0.75, anisotropyMap: anisoMap('linear', 30) }),
+  rhodium: () => new THREE.MeshStandardMaterial({ color: RHODIUM, metalness: 1, roughness: 0.2 }),
+  gilt: () => new THREE.MeshPhysicalMaterial({ ...finish({ color: GILT, metalness: 1, roughness: 0.26 }, 'graining_n', 'graining_r', 0.8), anisotropy: 0.7, anisotropyMap: anisoMap('circular') }),
+  gilt_fill: () => new THREE.MeshStandardMaterial({ color: lin(1.0, 0.68, 0.22), metalness: 1, roughness: 0.22 }),
+  steel: () => new THREE.MeshStandardMaterial({ color: lin(0.72, 0.72, 0.72), metalness: 1, roughness: 0.17 }),
+  steel_satin: () => new THREE.MeshStandardMaterial(finish({ color: STEEL, metalness: 1, roughness: 0.3, repeat: true }, 'brushed_n', 'brushed_r', 0.8)),
+  steel_sunburst: () => new THREE.MeshPhysicalMaterial({ ...finish({ color: STEEL, metalness: 1, roughness: 0.2 }, 'sunburst_n', 'sunburst_r', 0.8), anisotropy: 0.85, anisotropyMap: anisoMap('radial') }),
+  steel_dark: () => new THREE.MeshStandardMaterial({ color: lin(0.12, 0.12, 0.13), metalness: 1, roughness: 0.32 }),
+  // heat-blued steel: a mirror with a thin oxide film, blue in the mid-tones, purple/bronze at grazing angles
+  // heat-blued steel: polished steel under a thin oxide. Dark blue base, white specular from the clearcoat, violet at grazing angles
+  blued: () => new THREE.MeshPhysicalMaterial({ color: lin(0.012, 0.035, 0.16), metalness: 1, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, iridescence: 0.35, iridescenceIOR: 1.9, iridescenceThicknessMinimum: 330, iridescenceThicknessMaximum: 360 }),
+  // synthetic ruby: no transmission pass (a second full render per frame); deep body colour, glassy coat, a little inner glow
+  ruby: () => new THREE.MeshPhysicalMaterial({ color: lin(0.3, 0.0, 0.015), metalness: 0, roughness: 0.03, ior: 1.76, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.01, emissive: lin(0.22, 0.0, 0.012), emissiveIntensity: 1, sheen: 0.6, sheenRoughness: 0.3, sheenColor: lin(1, 0.12, 0.2) }),
+  balance: () => new THREE.MeshStandardMaterial({ color: lin(0.77, 0.58, 0.35), metalness: 1, roughness: 0.26 }),
+  enamel: () => new THREE.MeshPhysicalMaterial({
+    color: 0xffffff, map: tex('dial_albedo', { srgb: true }), roughnessMap: tex('dial_rough'), normalMap: tex('dial_normal'), normalScale: new THREE.Vector2(0.8, -0.8),
+    metalness: 0, roughness: 1, clearcoat: 1, clearcoatRoughness: 0.08,
+    emissive: 0xffffff, emissiveMap: tex('dial_albedo', { srgb: true }), emissiveIntensity: 0.16,   // enamel's subsurface glow
+  }),
+  // crystal: reflections only, added on top (no transmission pass: cheaper, and no refraction artefacts)
+  glass: () => new THREE.MeshStandardMaterial({ color: 0x000000, metalness: 0, roughness: 0.02, envMapIntensity: 1.3, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+  lacquer: () => new THREE.MeshPhysicalMaterial({ color: lin(0.015, 0.014, 0.013), metalness: 0, roughness: 0.3, clearcoat: 0.6 }),
+  brass: () => new THREE.MeshStandardMaterial({ color: lin(0.86, 0.6, 0.3), metalness: 1, roughness: 0.38 }),
+};
+const matCache = {};
+function materialFor(name) {
+  const base = name.replace(/\.\d+$/, '');
+  if (!MATS[base]) return null;
+  if (!matCache[base]) {
+    const m = matCache[base] = MATS[base]();
+    if (base !== 'glass') m.vertexColors = true;      // baked ambient occlusion from Blender lives in COLOR_0
+  }
+  return matCache[base];
+}
+
+/* ================================================================== */
+/* Scene graph: same frames as the Blender build                        */
+/* ================================================================== */
+// intro (load-in) > sway (pointer + scroll-velocity layer, never scrubbed) > root (the scroll timeline)
+const intro = new THREE.Group(), sway = new THREE.Group(), root = new THREE.Group();
+// hang: pivot at the top of the bow, so the watch can swing like a pendulum on its chain
+const BOW_TOP = new THREE.Vector3(0, 41.2, 0);
+const hang = new THREE.Group(), hangInner = new THREE.Group();
+hang.position.copy(BOW_TOP); hangInner.position.copy(BOW_TOP).negate();
+scene.add(intro); intro.add(sway); sway.add(hang); hang.add(hangInner); hangInner.add(root);
+// A gold curb chain from the bow up out of frame. It hangs from a fixed point, so it stays vertical while the watch swings.
+const chain = new THREE.Group();
+{
+  const linkGeo = new THREE.TorusGeometry(1.55, 0.42, 10, 28);
+  linkGeo.scale(1, 1.55, 1);
+  const linkMat = new THREE.MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.18, vertexColors: false });
+  const N = 34, pitch = 3.25;
+  const inst = new THREE.InstancedMesh(linkGeo, linkMat, N);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(1, 1, 1), ps = new THREE.Vector3();
+  for (let i = 0; i < N; i++) {
+    e.set(0, i % 2 ? Math.PI / 2 : 0, (i % 2 ? 1 : -1) * 0.12);
+    m.compose(ps.set(0, BOW_TOP.y + 1.6 + i * pitch, 0), q.setFromEuler(e), sc);
+    inst.setMatrixAt(i, m);
+  }
+  inst.castShadow = true; inst.frustumCulled = false;
+  chain.add(inst);
+  sway.add(chain);
+}
+
+const movementMount = new THREE.Group(), movement = new THREE.Group();
+movement.rotation.y = Math.PI;          // dial faces +z
+movementMount.add(movement); root.add(movementMount);
+const front = new THREE.Group(); front.rotation.y = Math.PI; movement.add(front);
+const caseRoot = new THREE.Group(); root.add(caseRoot);
+const PARTS = {}, ROTORS = {}, LABELS = [];
+
+function base64ToBuffer(b64) {
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+const draco = new DRACOLoader().setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+const loader = new GLTFLoader().setDRACOLoader(draco);
+const gltf = await loader.parseAsync(base64ToBuffer(window.__WATCH_GLB__), '');
+const W = gltf.scene.getObjectByName('WATCH') || gltf.scene;
+const take = name => { const o = W.getObjectByName(name); o.removeFromParent(); return o; };
+const mov = take('MOVEMENT'), fr = take('FRONT'), cs = take('CASE');
+mov.position.set(0, 0, 0); fr.position.set(0, 0, 0); cs.position.set(0, 0, 0);
+movement.add(mov); front.add(fr); caseRoot.add(cs);
+let meshCount = 0;
+for (const r of [mov, fr, cs]) r.traverse(o => {
+  if (o.name.startsWith('slot_')) PARTS[o.name.slice(5)] = o;
+  if (o.name.startsWith('rotor_')) ROTORS[o.name.slice(6)] = o;
+  if (o.isMesh) {
+    meshCount++;
+    // degenerate triangles can carry zero or NaN tangents, which shade as black specks: repair them
+    const tg = o.geometry.attributes.tangent;
+    if (tg) for (let i = 0; i < tg.count; i++) {
+      const x = tg.getX(i), y = tg.getY(i), z = tg.getZ(i), l = Math.hypot(x, y, z);
+      if (!(l > 1e-4) || !Number.isFinite(l)) tg.setXYZW(i, 1, 0, 0, 1);
+    }
+    const nm = o.geometry.attributes.normal;              // same for normals (the crystal's pole had a few)
+    let bad = 0;
+    if (nm) for (let i = 0; i < nm.count; i++) {
+      const x = nm.getX(i), y = nm.getY(i), z = nm.getZ(i), l = Math.hypot(x, y, z);
+      if (!(l > 1e-4) || !Number.isFinite(l)) { nm.setXYZ(i, 0, 0, 1); bad++; }
+      else if (Math.abs(l - 1) > 1e-3) nm.setXYZ(i, x / l, y / l, z / l);
+    }
+    if (bad) console.info('repaired normals', o.name, bad);
+    const m = materialFor(o.material?.name || '');
+    if (m) o.material = m;
+    const transparent = o.material.transmission > 0 || o.material.transparent;
+    o.geometry.computeBoundingSphere();
+    o.castShadow = !transparent && o.geometry.boundingSphere.radius > 0.9;   // tiny screws, pins and jewels skip the shadow pass
+    o.receiveShadow = true;
+  }
+});
+for (const p of Object.values(PARTS)) p.userData.home = p.position.clone();
+
+// Merge sibling meshes that share a material into one draw call. Parts move as whole slots and rotors,
+// so anything under the same parent with the same material can become a single mesh.
+{
+  const parents = new Set();
+  for (const r of [mov, fr, cs]) r.traverse(o => { if (o.isMesh && o.parent) parents.add(o.parent); });
+  let before = 0, after = 0;
+  for (const parent of parents) {
+    const groups = new Map();
+    for (const c of parent.children) if (c.isMesh && !c.children.length) {
+      const key = c.material.uuid + '|' + Object.keys(c.geometry.attributes).sort().join(',') + '|' + (c.geometry.index ? 'i' : 'n');
+      (groups.get(key) || groups.set(key, []).get(key)).push(c);
+    }
+    for (const list of groups.values()) {
+      before += list.length;
+      if (list.length < 2) { after++; continue; }
+      const geos = list.map(m => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); });
+      const merged = mergeGeometries(geos, false);
+      if (!merged) { after += list.length; continue; }
+      const mesh = new THREE.Mesh(merged, list[0].material);
+      mesh.name = list[0].name + '+' + (list.length - 1);
+      mesh.castShadow = list.some(m => m.castShadow); mesh.receiveShadow = true;
+      for (const m of list) parent.remove(m);
+      parent.add(mesh);
+      after++;
+    }
+  }
+  console.info('merged meshes', before, '->', after);
+  meshCount = after;
+}
+
+/* Hairspring: a flat steel ribbon rebuilt every frame so its coils breathe with the balance */
+const HAIR = { turns: 12.5, r0: 0.62, r1: 3.55, z: 2.38, h: 0.12, t: 0.04, n: Math.round(12.5 * 110) };
+{
+  const g = new THREE.BufferGeometry();
+  const N = HAIR.n + 1;
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 4 * 3), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * 4 * 3), 3));
+  const idx = [];
+  for (let i = 0; i < HAIR.n; i++) {
+    const a = i * 4, b = (i + 1) * 4;
+    for (let k = 0; k < 4; k++) { const k1 = (k + 1) % 4; idx.push(a + k, b + k, b + k1, a + k, b + k1, a + k1); }
+  }
+  g.setIndex(idx);
+  HAIR.geo = g;
+  HAIR.mesh = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: lin(0.03, 0.035, 0.04), metalness: 1, roughness: 0.45, side: THREE.DoubleSide }));
+  HAIR.mesh.frustumCulled = false; HAIR.mesh.castShadow = true;
+  PARTS.balance.add(HAIR.mesh);
+}
+function updateHairspring(theta) {
+  const Pp = HAIR.geo.attributes.position.array, Nn = HAIR.geo.attributes.normal.array;
+  const amp = BALANCE_AMPLITUDE * Math.PI / 180;
+  for (let i = 0; i <= HAIR.n; i++) {
+    const s = i / HAIR.n;
+    const a = s * HAIR.turns * TAU + theta * (1 - s);
+    const r = (HAIR.r0 + (HAIR.r1 - HAIR.r0) * s) * (1 + 0.05 * (theta / amp) * Math.sin(Math.PI * s));
+    const c = Math.cos(a), sn = Math.sin(a);
+    const r0 = r - HAIR.t / 2, r1 = r + HAIR.t / 2, z0 = HAIR.z, z1 = HAIR.z + HAIR.h;
+    const v = [[c * r0, sn * r0, z0], [c * r1, sn * r1, z0], [c * r1, sn * r1, z1], [c * r0, sn * r0, z1]];
+    const nn = [[-c, -sn, -0.5], [c, sn, -0.5], [c, sn, 0.5], [-c, -sn, 0.5]];
+    for (let k = 0; k < 4; k++) { Pp.set(v[k], (i * 4 + k) * 3); Nn.set(nn[k], (i * 4 + k) * 3); }
+  }
+  HAIR.geo.attributes.position.needsUpdate = true;
+  HAIR.geo.attributes.normal.needsUpdate = true;
+}
+
+/* ================================================================== */
+/* Labels                                                              */
+/* ================================================================== */
+function label(text, part, anchor, side, grp = 'move') {
+  if (PARTS[part]) LABELS.push({ text, target: PARTS[part], anchor: new THREE.Vector3(...anchor), side, group: grp, state: { o: 0 } });
+}
+label('Pillar plate, perlage', 'plate', [-14.5, -6, 0], 'L');
+label('Mainspring barrel', 'barrel', [-6.5, 0, 1.3], 'L');
+label('Mainspring', 'mainspring', [4.5, 3, 1.2], 'L');
+label('Centre wheel  1 rev / hour', 'center', [-3.2, 3.5, 1.6], 'R');
+label('Third wheel', 'third', [-2.6, -1.4, 2.0], 'L');
+label('Fourth wheel  1 rev / min', 'fourth', [-2.5, -2.4, 1.3], 'L');
+label('Escape wheel  15 teeth', 'escape', [1.8, -1.6, 0.5], 'R');
+label('Pallet fork, ruby pallets', 'pallet', [1.2, 1.2, 0.5], 'R');
+label('Balance  2.5 Hz', 'balance', [-4.3, 4.3, 2.3], 'R');
+label('Hairspring', 'balance', [2.4, -1.2, 2.4], 'R');
+label('Balance cock, Incabloc', 'cock', [POS.balance[0] + 3.5, POS.balance[1] + 4.6, 3.55], 'R');
+label('Barrel bridge, Geneva stripes', 'barrelBridge', [-12.5, 8, 2.95], 'L');
+label('Train wheel bridge', 'trainBridge', [-4, -13.5, 2.95], 'L');
+label('Pallet bridge', 'palletBridge', [POS.pallet[0] - 1.5, POS.pallet[1] - 2, 1.3], 'L');
+label('Ratchet wheel, sunburst', 'ratchet', [-5.2, 3.6, 3.3], 'L');
+label('Crown wheel', 'crownWheel', [3.2, 3.4, 3.3], 'R');
+label('Click', 'click', [-13.5, -2.6, 3.2], 'L');
+label('Keyless works', 'keyless', [-3.2, 9.2, -1.6], 'L');
+label('Hour wheel', 'hourWheel', [-3.2, -2, -2.2], 'L');
+label('Minute wheel', 'minuteWheel', [1.6, 1.6, -1.8], 'R');
+label('Enamel dial', 'dial', [-12, -9, 2.7], 'L', 'front');
+label('Blued Breguet hands', 'minuteHand', [0, 12.4, 3.1], 'R', 'front');
+label('Bezel and crystal', 'bezel', [-17, 11, 6.8], 'L', 'front');
+label('Crown', 'crown', [3.4, 29, 0], 'R', 'front');
+label('Engine-turned caseback', 'hinge', [0, 10, -7.6], 'L', 'case');
+label('Engraved dust cover', 'cuvette', [0, 24, -5], 'R', 'case');
+
+/* ================================================================== */
+/* The running movement                                                */
+/* ================================================================== */
+const ESC_STEP = TAU / (2 * TRAIN.escape);
+const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+let mechTime = (Date.now() - midnight.getTime()) / 1000, lastNow = performance.now(), beatsSinceLoad = 0;
+const startBeat = Math.floor(mechTime * BEATS_PER_SEC);
+const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const spin = (k, a) => { if (ROTORS[k]) ROTORS[k].rotation.z = a; };
+function tickMovement(now, rate) {
+  const dt = Math.min(0.1, (now - lastNow) / 1000); lastNow = now;
+  mechTime += dt * rate;
+  const beatsF = mechTime * BEATS_PER_SEC, k = Math.floor(beatsF), f = beatsF - k;
+  beatsSinceLoad = k - startBeat;
+  const lift = LIFT_ANGLE / 2 / BALANCE_AMPLITUDE / Math.PI;
+  const escapeA = -(k + smooth(f / (lift * 2.2))) * ESC_STEP;
+  const fourthA = -escapeA * TRAIN.escapePinion / TRAIN.fourth;
+  const thirdA = -fourthA * TRAIN.fourthPinion / TRAIN.third;
+  const centerA = -thirdA * TRAIN.thirdPinion / TRAIN.center;
+  const barrelA = -centerA * TRAIN.centerPinion / TRAIN.barrel;
+  const theta = BALANCE_AMPLITUDE * Math.PI / 180 * Math.sin(Math.PI * beatsF);
+  spin('escape', escapeA); spin('fourth', fourthA); spin('third', thirdA); spin('center', centerA); spin('barrel', barrelA); spin('barrelLid', barrelA);
+  spin('balance', theta);
+  spin('pallet', -8 * Math.PI / 180 * clamp(theta * 180 / Math.PI / (LIFT_ANGLE / 2), -1, 1));
+  updateHairspring(theta);
+  spin('cannon', centerA); spin('minuteWheel', -centerA * MOTION.cannon / MOTION.minute); spin('hourWheel', centerA / 12);
+  spin('secondHand', -fourthA); spin('minuteHand', -centerA); spin('hourHand', -centerA / 12);
+}
+const clockEl = document.getElementById('clock'), beatsEl = document.getElementById('beats');
+let lastClock = '';
+function updateHud() {
+  const t = ((mechTime % 86400) + 86400) % 86400;
+  const str = [Math.floor(t / 3600), Math.floor(t / 60) % 60, Math.floor(t) % 60].map(v => String(v).padStart(2, '0')).join(':');
+  if (str !== lastClock) { clockEl.textContent = str; lastClock = str; }
+  beatsEl.textContent = `${beatsSinceLoad.toLocaleString('en-US')} beats since load`;
+}
+const state = { rate: 1, lag: 0, sync: 1, applied: 1 };
+const speedBtn = document.getElementById('speed');
+speedBtn.addEventListener('click', () => {
+  const slow = speedBtn.getAttribute('aria-pressed') !== 'true';
+  speedBtn.setAttribute('aria-pressed', String(slow));
+  speedBtn.textContent = slow ? 'Real time' : 'Slow motion';
+  animate(state, { rate: slow ? 0.04 : 1, duration: 900, ease: 'inOut(3)' });
+  if (!slow) {
+    state.lag = (Date.now() - midnight.getTime()) / 1000 + 0.9 - mechTime;
+    state.sync = 0; state.applied = 0;
+    animate(state, { sync: 1, duration: 1200, ease: 'inOut(3)' });
+  }
+});
+
+/* ================================================================== */
+/* Camera rig, depth of field for the final macro shot                  */
+/* ================================================================== */
+const cam = { x: 26, y: 10, z: 165, tx: 0, ty: 6, tz: 0, fov: 30, shift: 0.17, focus: 0 };
+let lastOffset = null, quality = 1;
+// The normal path renders straight to the MSAA canvas. The composer (multisampled target, depth of field)
+// only runs for the final macro shot. Ambient occlusion is baked into the model in Blender.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 4, type: THREE.HalfFloatType }));
+composer.addPass(new RenderPass(scene, camera));
+const bokeh = new BokehPass(scene, camera, { focus: 60, aperture: 0.0, maxblur: 0.008 });
+composer.addPass(bokeh);
+composer.addPass(new OutputPass());
+const _eng = new THREE.Vector3(), _engN = new THREE.Vector3(), _tgt = new THREE.Vector3(), _pos = new THREE.Vector3(), _off = new THREE.Vector3();
+function updateCamera() {
+  const w = innerWidth, h = innerHeight, aspect = w / h;
+  const k = aspect < 1 ? 1 + (1 - aspect) * 1.35 : 1;
+  _tgt.set(cam.tx, cam.ty, cam.tz);
+  _pos.set(cam.tx + (cam.x - cam.tx) * k, cam.ty + (cam.y - cam.ty) * k, cam.tz + (cam.z - cam.tz) * k);
+  if (cam.focus > 0 && PARTS.trainBridge) {
+    // macro framing on the engraving, in the bridge's own frame
+    const tb = PARTS.trainBridge;
+    _eng.set(Math.cos(ENGRAVING.angle) * ENGRAVING.r, Math.sin(ENGRAVING.angle) * ENGRAVING.r, ENGRAVING.z);
+    _engN.set(_eng.x * 1.62, _eng.y * 1.62, ENGRAVING.z + 25 * k);  // low from outside the arc: lettering upright, stripes reflect the dark studio
+    tb.localToWorld(_eng); tb.localToWorld(_engN);
+    const f = smooth(cam.focus);
+    _tgt.lerp(_eng, f); _pos.lerp(_engN, f);
+  }
+  camera.position.copy(_pos);
+  camera.lookAt(_tgt);
+  const shift = (w > 820 ? cam.shift : 0) * (1 + smooth(cam.focus) * 0.55), lift = w > 820 ? 0 : 0.17 + 0.08 * smooth(cam.focus);
+  const offset = `${w}|${h}|${shift.toFixed(4)}|${cam.fov}`;
+  if (offset !== lastOffset) {
+    lastOffset = offset;
+    camera.fov = cam.fov;
+    if (shift || lift) camera.setViewOffset(w, h, -shift * w, lift * h, w, h); else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  }
+  key.target.position.copy(_tgt);
+  key.position.copy(_tgt).add(_off.set(-60, 90, 110));
+  bokeh.uniforms.focus.value = camera.position.distanceTo(_tgt);
+  bokeh.uniforms.aperture.value = 0.00008 * smooth(cam.focus);
+  renderer.toneMappingExposure = 1.35 - 0.3 * smooth(cam.focus);
+}
+function resize() {
+  const w = innerWidth, h = innerHeight, dpr = Math.max(0.75, Math.min(devicePixelRatio || 1, 1.5) * quality);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+  composer.setPixelRatio(dpr);
+  composer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  lastOffset = null;
+}
+addEventListener('resize', resize);
+resize();
+const frameTimes = []; let lastFrameAt = 0, lastQualityChange = 0;
+function adaptQuality(now) {
+  if (lastFrameAt) frameTimes.push(now - lastFrameAt);
+  lastFrameAt = now;
+  if (FIXED_Q || frameTimes.length < 45 || now - lastQualityChange < 900 || document.hidden) return;
+  const sorted = [...frameTimes].sort((a, b) => a - b), median = sorted[sorted.length >> 1];
+  const missed = frameTimes.filter(t => t > 22).length / frameTimes.length;   // share of frames that missed vsync
+  frameTimes.length = 0;
+  // aim for a steady 60 fps: step resolution down while more than 8% of frames miss vsync, back up when none do
+  const next = missed > 0.05 ? Math.max(0.55, quality - 0.1) : missed === 0 && median < 17.5 && quality < 1 ? Math.min(1, quality + 0.05) : quality;
+  allowDOF = missed === 0 && quality >= 1;          // depth of field is an extra full scene pass: only on GPUs with headroom
+  if (next !== quality) { quality = next; lastQualityChange = now; resize(); }
+  setLite(quality < 0.85);
+}
+
+/* ================================================================== */
+/* Labels rendering                                                    */
+/* ================================================================== */
+const labelsEl = document.getElementById('labels'), svg = document.getElementById('leaders');
+const SVGNS = 'http://www.w3.org/2000/svg';
+LABELS.forEach((L, i) => {
+  L.el = document.createElement('div'); L.el.className = 'label';
+  L.el.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b>${L.text}`;
+  labelsEl.appendChild(L.el);
+  L.line = document.createElementNS(SVGNS, 'polyline');
+  L.dot = document.createElementNS(SVGNS, 'circle'); L.dot.setAttribute('r', 2);
+  svg.append(L.line, L.dot);
+});
+const _v = new THREE.Vector3();
+function updateLabels() {
+  const w = innerWidth, h = innerHeight, placed = { L: [], R: [] };
+  const list = LABELS.filter(L => L.state.o > 0.001 && L.target.visible).map(L => {
+    _v.copy(L.anchor); L.target.localToWorld(_v); _v.project(camera);
+    return { L, x: (_v.x * 0.5 + 0.5) * w, y: (-_v.y * 0.5 + 0.5) * h };
+  }).sort((a, b) => a.y - b.y);
+  for (const L of LABELS) {
+    const shown = list.some(p => p.L === L);
+    if (!shown && !L.hidden) { L.el.style.opacity = 0; L.line.style.opacity = 0; L.dot.style.opacity = 0; }
+    L.hidden = !shown;
+  }
+  if (!list.length) return;
+  const ref = PARTS.plate;
+  _v.set(0, 0, 0); ref.localToWorld(_v); _v.project(camera);
+  const cx = (_v.x * 0.5 + 0.5) * w;
+  let rpx = 0;
+  for (const [ax, ay] of [[R, 0], [-R, 0], [0, R], [0, -R]]) { _v.set(ax, ay, 0); ref.localToWorld(_v); _v.project(camera); rpx = Math.max(rpx, Math.abs((_v.x * 0.5 + 0.5) * w - cx)); }
+  const gap = 60, leftEdge = cx - rpx - gap, rightEdge = cx + rpx + gap;
+  const captionRight = w > 820 ? 64 + Math.min(400, w - 96) + 24 : 0;
+  for (const p of list) {
+    const { L } = p;
+    const bw = L.w || (L.w = L.el.offsetWidth) || 120, bh = 16;
+    let side = w <= 820 ? (p.x < cx ? 'L' : 'R') : L.side;
+    if (side === 'L' && leftEdge - bw - 12 < captionRight) side = 'R';
+    let ly = p.y;
+    for (const q of placed[side]) if (Math.abs(ly - q) < bh + 6) ly = q + bh + 6;
+    placed[side].push(ly);
+    const colX = side === 'L' ? Math.max(bw + 20, leftEdge) : Math.min(w - bw - 20, rightEdge);
+    const o = L.state.o, dir = side === 'L' ? -1 : 1, dy = ly - p.y;
+    const elbowX = Math.abs(colX - p.x) > Math.abs(dy) ? p.x + dir * Math.abs(dy) : colX;
+    const g1 = Math.min(1, o * 1.6), g2 = Math.max(0, (o - 0.35) / 0.65);
+    const ex = p.x + (elbowX - p.x) * g1, ey = p.y + dy * g1, tx = elbowX + (colX - elbowX) * g2;
+    L.line.setAttribute('points', `${p.x},${p.y} ${ex},${ey} ${g2 > 0 ? tx : ex},${ey}`);
+    L.line.style.opacity = Math.min(1, o * 2) * 0.7; L.dot.setAttribute('cx', p.x); L.dot.setAttribute('cy', p.y); L.dot.style.opacity = o;
+    L.el.style.transform = `translate(${side === 'L' ? colX - bw - 10 : colX + 10}px, ${ly - 7}px)`;
+    L.el.style.opacity = g2;
+  }
+}
+
+/* ================================================================== */
+/* The teardown timeline, scrubbed by scroll                           */
+/* ================================================================== */
+const P = PARTS;
+const ease = 'inOut(3)';
+const snap = cubicBezier(0.7, 0, 0.2, 1);
+const has = (...k) => k.map(x => P[x]).filter(Boolean);
+const labelsOf = g => LABELS.filter(L => L.group === g).map(L => L.state);
+const tl = createTimeline({
+  id: 'Teardown',
+  defaults: { ease, duration: 650 },
+  autoplay: onScroll({ target: '#track', enter: 'top top', leave: 'bottom bottom', sync: 0.72 }),
+});
+
+tl.label('OPEN', 0)
+  .add(chain, { y: 90, duration: 700, ease: 'in(3)' }, 0)
+  .add(cam, { x: 98, y: 46, z: 150, tx: 0, ty: 4, tz: 8, duration: 1300, ease: snap }, 0)
+  .add(P.bezel, { z: 18, rotateX: -6, duration: 700 }, 120)
+  .add(P.secondHand, { z: 6, duration: 520 }, 520)
+  .add(P.minuteHand, { z: 11, duration: 560 }, 580)
+  .add(P.hourHand, { z: 8.5, duration: 560 }, 640)
+  .add(P.dial, { z: 4.6, duration: 650 }, 760)
+  .add(labelsOf('front'), { o: 1, duration: 360, ease: 'out(2)', delay: (t, i) => i * 60 }, 1150)
+  .add(labelsOf('front'), { o: 0, duration: 200, ease: 'in(2)' }, 1800)
+  .add(P.bezel, { x: -34, y: 30, scale: 0, duration: 520, ease: 'in(3)' }, 1950)
+  .add(has('hourHand', 'minuteHand', 'secondHand'), { x: 30, y: 26, rotateZ: 90, scale: 0, duration: 480, ease: 'in(3)', delay: (t, i) => i * 50 }, 2000)
+  .add(P.dial, { x: 26, y: -30, scale: 0, duration: 520, ease: 'in(3)' }, 2080);
+
+tl.label('TURN', 2300)
+  .add(root, { rotateY: 180, duration: 1000, ease: snap }, 2300)
+  .add(cam, { x: -66, y: 30, z: 168, tx: 0, ty: 2, tz: 0, duration: 1000, ease: snap }, 2300)
+  .add(P.hinge, { rotateX: -118, duration: 750 }, 3100)
+  .add(P.cuvette, { rotateX: -96, duration: 700 }, 3350)
+  .add(labelsOf('case'), { o: 1, duration: 300, ease: 'out(2)', delay: (t, i) => i * 120 }, 3500)
+  .add(P.crown, { y: 9, duration: 450 }, 3650)
+  .add(movementMount, { z: -16, duration: 650 }, 3950)
+  .add(labelsOf('case'), { o: 0, duration: 200 }, 4250)
+  .add(P.crown, { y: 30, x: -8, scale: 0, duration: 450, ease: 'in(3)' }, 4300)
+  .add(has('band', 'casingRing', 'pendant', 'hinge', 'cuvette'), { scale: 0, duration: 520, ease: 'in(3)', delay: (t, i) => i * 70 }, 4380)
+  .add(P.band, { y: -22, duration: 520, ease: 'in(3)' }, 4380)
+  .add(P.pendant, { y: 26, duration: 520, ease: 'in(3)' }, 4450);
+
+tl.label('FLAT', 4800)
+  .add(movementMount, { z: 0, rotateX: 90, rotateZ: 28, duration: 1000, ease: snap }, 4800)
+  .add(cam, { x: 0, y: 62, z: 96, tx: 0, ty: 3, tz: 0, duration: 1000, ease: snap }, 4800);
+
+const EXPLODE = [
+  [['scrCock'], 11, { rotateZ: -900 }], [['cock'], 42], [['balance'], 27],
+  [['scrPB1', 'scrPB2'], 10, { rotateZ: -900 }], [['palletBridge'], 21], [['pallet'], 15],
+  [['scrClick'], 10, { rotateZ: -900 }], [['click'], 37.5],
+  [['scrRatchet'], 12.5, { rotateZ: -900 }], [['ratchet'], 41],
+  [['scrCrown'], 11, { rotateZ: 900 }], [['crownWheel'], 38.5],           // left-hand thread
+  [['scrBB1', 'scrBB2', 'scrBB3'], 10, { rotateZ: -900 }], [['barrelBridge'], 33.5],
+  [['scrTB1', 'scrTB2'], 10, { rotateZ: -900 }], [['trainBridge'], 28.5],
+  [['escape'], 12], [['fourth'], 15], [['third'], 19], [['center'], 23],
+  [['barrelArbor'], 17], [['barrelLid'], 13.5], [['mainspring'], 10], [['barrel'], 6.5],
+  [['keyless'], -20], [['cannon'], -27.5], [['minuteWheel'], -26], [['hourWheel'], -31],
+];
+const screwRide = { scrCock: 42, scrPB1: 21, scrPB2: 21, scrClick: 37.5, scrRatchet: 41, scrCrown: 38.5, scrBB1: 33.5, scrBB2: 33.5, scrBB3: 33.5, scrTB1: 28.5, scrTB2: 28.5 };
+let t = 5850;
+tl.label('EXPLODE', t);
+for (const [names, lift, extra = {}] of EXPLODE) {
+  const targets = has(...names);
+  if (!targets.length) continue;
+  if (names[0].startsWith('scr')) {
+    tl.add(targets, {
+      z: [{ to: lift, duration: 480, ease: 'out(3)' }, { to: screwRide[names[0]] + 7, duration: 720, ease }],
+      rotateZ: { to: extra.rotateZ, duration: 480, ease: 'out(3)' },
+      delay: (tt, i) => i * 70,
+    }, t);
+    t += 260;
+  } else {
+    tl.add(targets, { z: lift, duration: 700, delay: (tt, i) => i * 70 }, t);
+    t += 210;
+  }
+}
+tl.add(cam, { x: 0, y: 84, z: 150, ty: 14, duration: 1800, ease }, 5850);
+tl.label('LABELS', t + 250)
+  .add(LABELS.filter(L => L.group === 'move').map(L => L.state), { o: 1, duration: 420, ease: 'out(2)', delay: (tt, i) => i * 45 }, t + 250)
+  .add(movementMount, { rotateZ: 52, duration: 2200, ease: 'inOut(2)' }, t + 250)
+  .add(has('balance', 'pallet', 'escape', 'fourth', 'third', 'center', 'barrel', 'barrelLid', 'mainspring', 'barrelArbor', 'ratchet', 'crownWheel', 'scrRatchet', 'scrCrown'), {
+    x: tg => tg.position.x * 1.45, y: tg => tg.position.y * 1.45, duration: 1100, ease, delay: (tt, i) => i * 40,
+  }, t);
+const tFinal = t + 2700;
+tl.label('FINAL', tFinal)
+  .add(LABELS.map(L => L.state), { o: 0, duration: 300, ease: 'in(2)' }, tFinal)
+  .add(cam, { focus: 1, duration: 1600, ease: snap }, tFinal)
+  .add({ end: 0 }, { end: 1, duration: 600 }, tFinal + 1600);
+
+const chapters = [...document.querySelectorAll('.chapter')].map(el => ({ el, at: el.dataset.at === '0' ? -1 : tl.labels[el.dataset.at] + (el.dataset.at === 'OPEN' ? 200 : el.dataset.at === 'FINAL' ? 700 : 0) }));
+// Headings rise in word by word, character by character; kickers decode like a counter
+for (const c of chapters) {
+  const h = c.el.querySelector('h2');
+  h.innerHTML = h.textContent.trim().split(/\s+/).map(w => `<span class="w">${[...w].map(ch => `<span class="c">${ch}</span>`).join('')}</span>`).join(' ');
+  c.chars = [...h.querySelectorAll('.c')];
+  c.kicker = c.el.querySelector('.kicker');
+  c.kickerText = c.kicker.lastChild.textContent;
+  c.rest = [...c.el.children].filter(e => e !== h && e !== c.kicker);
+}
+let activeChapter = null;
+function showChapter(c, delay) {
+  c.el.style.visibility = 'visible';
+  utils.set(c.el, { opacity: 1, y: 0 });
+  animate(c.chars, { y: ['105%', '0%'], rotate: [6, 0], duration: 820, delay: stagger(16, { start: delay }), ease: 'out(4)' });
+  animate(c.rest, { opacity: [0, 1], y: [14, 0], duration: 700, delay: stagger(90, { start: delay + 220 }), ease: 'out(3)' });
+  const node = c.kicker.lastChild, text = c.kickerText, chars = 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789';
+  animate({ p: 0 }, { p: 1, duration: 600, delay, ease: 'linear', onUpdate: a => {
+    const p = a.targets[0].p, n = Math.floor(p * text.length);
+    node.textContent = text.slice(0, n) + [...text.slice(n)].map(ch => ch === ' ' ? ' ' : chars[(Math.random() * chars.length) | 0]).join('').slice(0, Math.max(0, Math.round((1 - p) * 8)));
+  }, onComplete: () => { node.textContent = text; } });
+}
+function hideChapter(c) {
+  animate(c.chars, { y: '-105%', duration: 360, delay: stagger(6), ease: 'in(3)' });
+  animate(c.rest.concat(c.kicker), { opacity: 0, duration: 260, ease: 'in(2)', onComplete: () => { if (activeChapter !== c) { c.el.style.visibility = 'hidden'; utils.set(c.rest.concat(c.kicker), { opacity: 1 }); } } });
+}
+// Chapter dots: show progress and jump to a chapter
+const dotsEl = document.getElementById('dots');
+const trackEl = document.getElementById('track');
+const timeToScroll = time => (Math.max(0, time) / tl.duration) * (trackEl.offsetHeight - innerHeight);
+for (const c of chapters) {
+  const b = document.createElement('button');
+  const label = c.el.querySelector('.kicker').lastChild.textContent.trim();
+  b.innerHTML = `<span>${label}</span><i></i>`;
+  b.setAttribute('aria-label', label);
+  b.addEventListener('click', () => scrollTo({ top: timeToScroll(c.at + 60), behavior: 'smooth' }));
+  dotsEl.appendChild(b);
+  c.dot = b;
+}
+function updateChapters() {
+  const time = tl.currentTime;
+  let next = chapters[0];
+  for (const c of chapters) if (time >= c.at) next = c;
+  if (next === activeChapter) return;
+  const prev = activeChapter;
+  activeChapter = next;
+  if (prev) { hideChapter(prev); prev.dot.removeAttribute('aria-current'); }
+  next.dot.setAttribute('aria-current', 'true');
+  showChapter(next, prev ? 260 : 0);
+}
+
+/* ================================================================== */
+/* Living layer: the watch leans toward the pointer and swings with    */
+/* scroll speed. Additive on the `sway` group, so it never fights the   */
+/* scroll-scrubbed timeline on `root`.                                  */
+/* ================================================================== */
+// Damped pendulum about the bow (z = side to side, x = fore and aft). Pointer and scroll speed push it.
+const pend = { az: 0.32, vz: 0, ax: 0, vx: 0, kick: 0 };
+const PEND_W = 3.1, PEND_ZETA = 0.11;
+let lastPX = null;
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;
+  if (lastPX !== null) pend.vz += clamp((e.clientX - lastPX) / innerWidth, -0.05, 0.05) * 1.6;
+  lastPX = e.clientX;
+}, { passive: true });
+function updatePendulum(dt, scrollDy) {
+  dt = Math.min(dt, 1 / 30);
+  pend.vx += clamp(scrollDy / 900, -0.03, 0.03);
+  for (const [a, v] of [['az', 'vz'], ['ax', 'vx']]) {
+    const acc = -PEND_W * PEND_W * Math.sin(pend[a]) - 2 * PEND_ZETA * PEND_W * pend[v];
+    pend[v] += acc * dt; pend[a] += pend[v] * dt;
+  }
+  // only while the watch is whole and hanging: fades out as the teardown starts
+  const w = 1 - smooth((tl.currentTime - 150) / 700);
+  hang.rotation.z = pend.az * w;
+  hang.rotation.x = pend.ax * 0.7 * w;
+}
+
+const live = { px: 0, py: 0, vel: 0 };
+const liveA = createAnimatable(live, { px: 1100, py: 1100, vel: 650, ease: 'out(3)' });
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;
+  liveA.px((e.clientX / innerWidth) * 2 - 1);
+  liveA.py((e.clientY / innerHeight) * 2 - 1);
+}, { passive: true });
+let lastScrollY = scrollY, velDecay = 0;
+let lastLiveAt = 0;
+function updateLive(now) {
+  const dy = scrollY - lastScrollY; lastScrollY = scrollY;
+  updatePendulum(lastLiveAt ? (now - lastLiveAt) / 1000 : 0, dy); lastLiveAt = now;
+  if (dy) { liveA.vel(clamp(dy / 40, -1, 1)); velDecay = now; }
+  else if (now - velDecay > 120 && live.vel !== 0) { liveA.vel(0); velDecay = Infinity; }
+  const calm = 1 - smooth(cam.focus);                     // the final macro shot holds still
+  sway.rotation.y = live.px * 0.14 * calm;
+  sway.rotation.x = (live.py * 0.09 + live.vel * 0.22) * calm;
+  sway.rotation.z = -live.vel * 0.05 * calm;
+  sway.position.y = -live.vel * 3 * calm;
+}
+
+/* ================================================================== */
+/* Hover: in the labelled exploded view, the part under the pointer    */
+/* lifts a little and its label lights up.                             */
+/* ================================================================== */
+const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let hoverPart = null, pointerSeen = false, lastPick = 0;
+const lifts = new Map();          // part -> { v: current lift in mm, applied: mm already added to its children }
+addEventListener('pointermove', e => { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); pointerSeen = e.pointerType !== 'touch'; }, { passive: true });
+const partOf = o => { for (let p = o; p; p = p.parent) if (p.name?.startsWith('slot_')) return PARTS[p.name.slice(5)]; return null; };
+function updateHover(now) {
+  const active = pointerSeen && tl.currentTime >= tl.labels.LABELS && tl.currentTime < tl.labels.FINAL;
+  if (now - lastPick > 50) {
+    lastPick = now;
+    let hit = null;
+    if (active) {
+      raycaster.setFromCamera(ndc, camera);
+      const h = raycaster.intersectObject(movementMount, true).find(x => x.object.visible && x.object.isMesh);
+      hit = h ? partOf(h.object) : null;
+      if (hit === PARTS.plate) hit = null;
+    }
+    if (hit !== hoverPart) {
+      if (hoverPart) animate(lifts.get(hoverPart), { v: 0, duration: 450, ease: 'out(3)' });
+      hoverPart = hit;
+      if (hit) {
+        if (!lifts.has(hit)) lifts.set(hit, { v: 0, applied: 0 });
+        animate(lifts.get(hit), { v: 3.2, duration: 650, ease: 'out(4)' });
+      }
+      const hot = LABELS.filter(L => L.target === hit);
+      document.getElementById('labels').classList.toggle('focus', hot.length > 0);
+      for (const L of LABELS) { const on = hot.includes(L); L.el.classList.toggle('hot', on); L.line.classList.toggle('hot', on); }
+      document.body.style.cursor = hit ? 'pointer' : '';
+    }
+  }
+  for (const [part, l] of lifts) {             // apply lift on the part's children so the timeline keeps owning the slot
+    const d = l.v - l.applied;
+    if (Math.abs(d) < 1e-4) continue;
+    for (const c of part.children) c.position.z += d;
+    l.applied = l.v;
+  }
+}
+
+/* ================================================================== */
+/* Main loop                                                           */
+/* ================================================================== */
+const progressBar = document.getElementById('bar');
+let skip = false;
+const PERF = { cpu: [], gaps: [], last: 0, get quality() { return quality; } };
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (PERF.last) { const g = now - PERF.last; PERF.gaps.push(g); if (g > 30) (PERF.long ||= []).push([+tl.progress.toFixed(3), Math.round(g)]); } PERF.last = now;
+  const c0 = performance.now();
+  const idle = now - lastActive > 1500 && state.rate === 1 && !FIXED_Q;
+  skip = idle ? !skip : false;
+  if (skip) return;
+  if (idle) { frameTimes.length = 0; lastFrameAt = 0; } else adaptQuality(now);
+  engine.update();
+  if (state.applied < 1) { mechTime += state.lag * (state.sync - state.applied); state.applied = state.sync; }
+  tickMovement(now, state.rate);
+  updateLive(now);
+  updateCamera();
+  updateHover(now);
+  updateLabels();
+  updateChapters();
+  updateHud();
+  progressBar.style.transform = `scaleX(${tl.progress.toFixed(4)})`;
+  // shadows only need recomputing when parts move (the scroll timeline, the intro), plus a slow refresh for the hands
+  const t = tl.currentTime, moving = t !== lastTlTime || introRunning;
+  if (moving) lastActive = now;
+  frameNo++;
+  // while parts move, shadows refresh every frame on fast GPUs and every other frame once quality has dropped
+  renderer.shadowMap.needsUpdate = moving ? (quality >= 1 || frameNo % 2 === 0) : frameNo % 12 === 0;
+  lastTlTime = t;
+  if (cam.focus > 0.001 && allowDOF) composer.render(); else renderer.render(scene, camera);
+  PERF.cpu.push(performance.now() - c0);
+  if (PERF.cpu.length > 600) { PERF.cpu.splice(0, 300); PERF.gaps.splice(0, 300); }
+}
+// Lite tier: when the GPU falls behind, drop the most expensive per-pixel features (they cover the screen on
+// the dial and macro shots). Swapped back when there is headroom again.
+const LITE_PROPS = ['anisotropy', 'clearcoat', 'iridescence', 'sheen'];
+let liteOn = false;
+function setLite(on) {
+  if (on === liteOn) return;
+  liteOn = on;
+  for (const m of Object.values(matCache)) {
+    if (!m.isMeshPhysicalMaterial) continue;
+    m.userData.full ||= Object.fromEntries(LITE_PROPS.map(k => [k, m[k]]));
+    for (const k of LITE_PROPS) m[k] = on ? 0 : m.userData.full[k];
+    m.needsUpdate = true;
+  }
+}
+
+// Compile every shader (both tiers) before anything moves, so the first scroll never stalls on compilation
+intro.scale.setScalar(1);
+for (const p of Object.values(PARTS)) p.visible = true;
+await renderer.compileAsync(scene, camera);
+setLite(true); await renderer.compileAsync(scene, camera); setLite(false);
+renderer.render(scene, camera);
+intro.scale.setScalar(0.001);
+animate(intro, { scale: [0.6, 1], rotateY: [-160, 0], rotateX: [25, 0], duration: 2200, ease: 'out(4)', onComplete: () => { introRunning = false; } });
+document.getElementById('loading').classList.add('gone');
+requestAnimationFrame(frame);
+window.__watch = { PERF, tl, PARTS, ROTORS, cam, LABELS, renderer, scene, meshCount, composer, camera, THREE,
+  // benchmark: render n frames synchronously (readPixels forces the GPU to finish) and return ms per frame
+  bench(n = 20) {
+    const gl = renderer.getContext(), px = new Uint8Array(4);
+    const one = () => { renderer.shadowMap.needsUpdate = true; if (cam.focus > 0.001) composer.render(); else renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+    one(); one();
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) one();
+    return { ms: (performance.now() - t0) / n, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, px: [renderer.domElement.width, renderer.domElement.height] };
+  } };
+</script>
+</body>
+</html>

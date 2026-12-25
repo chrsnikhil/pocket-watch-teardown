@@ -1,0 +1,1292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Watch Teardown</title>
+<meta name="description" content="An ETA 6497-1 pocket-watch movement, modelled part by part and taken apart on scroll with anime.js and three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #e8e2d9;
+    --ink: #141414;
+    --muted: #6f675d;
+    --line: #14141433;
+    --red: #e8442e;
+    --card: #f4f0ea;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font-family: "Inter Tight", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+
+  #gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
+
+  #labels { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+  #labels svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #labels line { stroke: var(--ink); stroke-width: 1; }
+  #labels circle { fill: var(--bg); stroke: var(--ink); stroke-width: 1.25; }
+  .label {
+    position: absolute; left: 0; top: 0; white-space: nowrap;
+    font: 500 11px/1 "JetBrains Mono", monospace; letter-spacing: .04em; text-transform: uppercase;
+    padding: 5px 7px; background: var(--card); border: 1px solid var(--ink); border-radius: 3px;
+    will-change: transform, opacity; opacity: 0;
+  }
+  .label b { color: var(--red); font-weight: 500; margin-right: 6px; }
+
+  header.hud {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 18px 24px; pointer-events: none; font: 500 11px/1.5 "JetBrains Mono", monospace; letter-spacing: .04em; text-transform: uppercase;
+  }
+  header.hud .brand { font: 700 15px/1 "Inter Tight", sans-serif; letter-spacing: -.01em; text-transform: none; }
+  header.hud .spec { text-align: right; color: var(--muted); }
+  footer.hud {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
+    padding: 16px 24px; font: 500 11px/1.5 "JetBrains Mono", monospace; letter-spacing: .04em; text-transform: uppercase;
+  }
+  footer.hud .clock { font: 500 22px/1 "JetBrains Mono", monospace; letter-spacing: 0; }
+  footer.hud .muted { color: var(--muted); }
+  .progress { position: relative; width: min(240px, 40vw); height: 2px; background: var(--line); margin-top: 8px; }
+  .progress i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--ink); }
+  button.speed {
+    pointer-events: auto; cursor: pointer; font: inherit; text-transform: inherit; letter-spacing: inherit; color: var(--ink);
+    background: var(--card); border: 1px solid var(--ink); border-radius: 3px; padding: 7px 10px;
+  }
+  button.speed[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+
+  #track { position: relative; z-index: 0; height: 1100vh; pointer-events: none; }
+  #captions { position: fixed; left: 24px; top: 50%; transform: translateY(-50%); width: min(380px, calc(100vw - 48px)); z-index: 1; pointer-events: none; }
+  .chapter { position: absolute; left: 0; top: 0; width: 100%; transform: translateY(-50%); opacity: 0; visibility: hidden; }
+  .chapter .card {
+    width: 100%;
+    background: color-mix(in srgb, var(--card) 88%, transparent); border: 1px solid var(--ink); border-radius: 4px; padding: 18px 20px;
+    backdrop-filter: blur(6px);
+  }
+  .chapter .kicker { font: 500 11px/1 "JetBrains Mono", monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--red); margin-bottom: 10px; }
+  .chapter h2 { font: 700 30px/1.02 "Inter Tight", sans-serif; letter-spacing: -.025em; margin: 0 0 10px; }
+  .chapter p { font-size: 15px; line-height: 1.45; margin: 0; color: #2b2723; }
+  .chapter.hero .card { width: min(460px, calc(100vw - 48px)); background: transparent; border: 0; backdrop-filter: none; padding: 0; }
+  .chapter.hero .card h2, .chapter.hero .card p { text-shadow: 0 0 18px var(--bg), 0 0 6px var(--bg); }
+  .chapter.hero h2 { font-size: clamp(40px, 6vw, 72px); }
+  .chapter.hero p { font-size: 17px; max-width: 34ch; }
+  .scroll-hint { margin-top: 18px; font: 500 11px/1 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; z-index: 5; background: var(--bg); font: 500 12px "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .06em; transition: opacity .4s; }
+  #loading.gone { opacity: 0; pointer-events: none; }
+
+  @media (max-width: 820px) {
+    header.hud { padding: 14px 16px; }
+    header.hud .spec { display: none; }
+    footer.hud { padding: 12px 16px; }
+    footer.hud .clock { font-size: 18px; }
+    #captions { left: 16px; top: auto; bottom: 96px; transform: none; width: calc(100vw - 32px); }
+    .chapter { top: auto; bottom: 0; transform: none; }
+    .chapter .card { padding: 14px 16px; }
+    .chapter h2 { font-size: 22px; }
+    .chapter p { font-size: 14px; }
+    .chapter.hero h2 { font-size: 38px; }
+    .label { font-size: 9px; padding: 3px 5px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"><svg id="leaders"></svg></div>
+<div id="loading">Building movement</div>
+
+<header class="hud">
+  <div>
+    <div class="brand">Pocket Watch Teardown</div>
+    <div style="color:var(--muted);margin-top:6px">ETA 6497-1 &middot; Lépine</div>
+  </div>
+  <div class="spec">16&frac12;&#8243;&#8242; &middot; &Oslash; 36.60 mm &middot; H 4.50 mm<br>17 jewels &middot; 18,000 A/h &middot; 46 h reserve</div>
+</header>
+
+<footer class="hud">
+  <div>
+    <div class="muted">Movement time</div>
+    <div class="clock" id="clock">00:00:00</div>
+    <div class="muted" id="beats">0 beats</div>
+  </div>
+  <div style="text-align:right">
+    <button class="speed" id="speed" aria-pressed="false" title="Slow the movement down so the escapement is visible">Slow motion</button>
+    <div class="progress"><i id="bar"></i></div>
+  </div>
+</footer>
+
+<main id="track"></main>
+<div id="captions">
+  <section class="chapter hero" data-at="0">
+    <div class="card">
+      <div class="kicker">Calibre 6497-1</div>
+      <h2>Sixteen and a half lines.</h2>
+      <p>A Swiss pocket-watch movement, rebuilt part by part from ETA's technical drawings. Every wheel turns at its real ratio, and the hands show your time.</p>
+      <div class="scroll-hint">Scroll to take it apart</div>
+    </div>
+  </section>
+  <section class="chapter" data-at="OPEN">
+    <div class="card">
+      <div class="kicker">01 &mdash; The front</div>
+      <h2>Bezel, crystal, hands, dial.</h2>
+      <p>The bezel snaps off with the crystal. The three hands pull straight up off their pipes, then the dial lifts away from the movement.</p>
+    </div>
+  </section>
+  <section class="chapter" data-at="TURN">
+    <div class="card">
+      <div class="kicker">02 &mdash; The case</div>
+      <h2>Turn it over, open the back.</h2>
+      <p>The caseback swings on its hinge at six o'clock. The crown and stem come out, and the movement drops free of the case.</p>
+    </div>
+  </section>
+  <section class="chapter" data-at="FLAT">
+    <div class="card">
+      <div class="kicker">03 &mdash; The movement</div>
+      <h2>36.6 millimetres of bridges.</h2>
+      <p>Barrel bridge, train bridge, pallet bridge and balance cock, held by eight blued screws. Seventeen synthetic rubies carry the pivots.</p>
+    </div>
+  </section>
+  <section class="chapter" data-at="EXPLODE">
+    <div class="card">
+      <div class="kicker">04 &mdash; Service order</div>
+      <h2>Taken down the way a watchmaker would.</h2>
+      <p>Balance first, then the pallet fork, the winding wheels, the bridges and the gear train. The crown wheel screw is left-hand thread, so it turns the other way.</p>
+    </div>
+  </section>
+  <section class="chapter" data-at="LABELS">
+    <div class="card">
+      <div class="kicker">05 &mdash; Still running</div>
+      <h2>18,000 beats an hour.</h2>
+      <p>The balance swings 2.5 times a second. Each beat the escape wheel moves half a tooth, the fourth wheel turns once a minute and the centre wheel once an hour. Try slow motion.</p>
+    </div>
+  </section>
+  <section class="chapter" data-at="END">
+    <div class="card">
+      <div class="kicker">06 &mdash; Reassembly</div>
+      <h2>Scroll back up to put it together.</h2>
+      <p>The same timeline runs in reverse, so every screw goes back into its own hole.</p>
+    </div>
+  </section>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+    "animejs": "https://cdn.jsdelivr.net/npm/animejs@5.1.0/dist/modules/index.js",
+    "animejs/adapters/three": "https://cdn.jsdelivr.net/npm/animejs@5.1.0/dist/modules/adapters/three/index.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { createTimeline, onScroll, engine, cubicBezier, animate } from 'animejs';
+import 'animejs/adapters/three';
+
+engine.useDefaultMainLoop = false;
+// Canvas textures (dial, engravings) need the web fonts in place first
+await Promise.all([
+  document.fonts.load('700 40px "Cormorant Garamond"'),
+  document.fonts.load('600 40px "Inter Tight"'),
+  document.fonts.load('500 40px "JetBrains Mono"'),
+]).catch(() => {});
+
+/* ------------------------------------------------------------------ */
+/* Reference data: ETA 6497-1 (Lépine), measured from the ETA          */
+/* technical communication CT 6497-1. Coordinates are in millimetres,  */
+/* in the movement frame seen from the caseback: +x right, +y towards  */
+/* the crown, +z towards the caseback. The pillar plate top is z = 0.  */
+/* ------------------------------------------------------------------ */
+const R = 18.3;                       // movement radius, 36.60 / 2
+const n = (x, y) => [x * R, y * R];   // normalised drawing coords -> mm
+
+const POS = {
+  center:  n(0, 0),
+  third:   n(-0.127, -0.326),
+  fourth:  n(0, -0.547),
+  escape:  n(0.24, -0.566),
+  pallet:  n(0.371, -0.423),
+  balance: n(0.538, -0.23),
+  barrel:  n(-0.45, 0.242),
+  crownW:  n(0, 0.586),
+};
+
+// Going train. Counts chosen so the ratios are the real ones:
+// centre 1 rev/h, fourth 1 rev/min, 15-tooth escape wheel at 18,000 A/h.
+const TRAIN = {
+  barrel: { teeth: 84 }, centerPinion: 12,
+  center: { teeth: 80 }, thirdPinion: 10,
+  third:  { teeth: 75 }, fourthPinion: 10,
+  fourth: { teeth: 80 }, escapePinion: 8,
+  escape: { teeth: 15 },
+};
+const BEATS_PER_SEC = 18000 / 3600;     // 5
+const BALANCE_AMPLITUDE = 270;          // degrees
+const LIFT_ANGLE = 44;                  // degrees, from ETA spec sheet
+
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const moduleFor = (a, b, z1, z2) => 2 * dist(a, b) / (z1 + z2);
+const M = {
+  barrel: moduleFor(POS.barrel, POS.center, TRAIN.barrel.teeth, TRAIN.centerPinion),
+  center: moduleFor(POS.center, POS.third, TRAIN.center.teeth, TRAIN.thirdPinion),
+  third:  moduleFor(POS.third, POS.fourth, TRAIN.third.teeth, TRAIN.fourthPinion),
+  fourth: moduleFor(POS.fourth, POS.escape, TRAIN.fourth.teeth, TRAIN.escapePinion),
+};
+
+/* ------------------------------------------------------------------ */
+/* Materials                                                           */
+/* ------------------------------------------------------------------ */
+const GRAD = new THREE.DataTexture(new Uint8Array([96, 150, 205, 255]), 4, 1, THREE.RedFormat);
+GRAD.minFilter = GRAD.magFilter = THREE.NearestFilter;
+GRAD.needsUpdate = true;
+const toon = (c, extra = {}) => new THREE.MeshToonMaterial({ color: new THREE.Color(c), gradientMap: GRAD, ...extra });
+
+const MAT = {
+  plate:  toon('#9fa2a8'),
+  bridge: toon('#b7b9be'),
+  brass:  toon('#e4b24f'),
+  orange: toon('#f39a2f'),
+  jewel:  toon('#d3263a'),
+  sink:   toon('#c9cbd0'),
+  blue:   toon('#3157b4'),
+  steel:  toon('#cfd2d7'),
+  dark:   toon('#2a2a2e'),
+  gold:   toon('#dcaa4c'),
+  goldLo: toon('#c8923a'),
+  dial:   toon('#f6f1e6'),
+  hand:   toon('#1f3b8c'),
+  ink:    new THREE.MeshBasicMaterial({ color: '#141414' }),
+  glass:  new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, depthWrite: false }),
+};
+
+/* ------------------------------------------------------------------ */
+/* Geometry helpers                                                    */
+/* ------------------------------------------------------------------ */
+const V2 = (x, y) => new THREE.Vector2(x, y);
+const pol = (r, a, cx = 0, cy = 0) => V2(cx + r * Math.cos(a), cy + r * Math.sin(a));
+const TAU = Math.PI * 2;
+
+function extrude(shapes, depth, z0 = 0, bevel = 0, curveSegments = 24) {
+  const b = Math.min(bevel, depth * 0.45);
+  const g = new THREE.ExtrudeGeometry(shapes, {
+    depth: b ? depth - 2 * b : depth,
+    bevelEnabled: b > 0, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1,
+    curveSegments,
+  });
+  g.translate(0, 0, z0 + b);
+  return g;
+}
+function cylZ(r, z0, z1, seg = 32, rTop = r) {
+  const g = new THREE.CylinderGeometry(rTop, r, z1 - z0, seg);
+  g.rotateX(Math.PI / 2);
+  g.translate(0, 0, (z0 + z1) / 2);
+  return g;
+}
+function circleShape(r, cx = 0, cy = 0, holeR = 0) {
+  const s = new THREE.Shape();
+  s.absarc(cx, cy, r, 0, TAU, false);
+  if (holeR) s.holes.push(circlePath(holeR, cx, cy));
+  return s;
+}
+function circlePath(r, cx = 0, cy = 0) {
+  const p = new THREE.Path();
+  p.absarc(cx, cy, r, 0, TAU, true);
+  return p;
+}
+function capsule(ax, ay, bx, by, w) {
+  const s = new THREE.Shape();
+  const a = Math.atan2(by - ay, bx - ax), r = w / 2;
+  s.absarc(bx, by, r, a - Math.PI / 2, a + Math.PI / 2, false);
+  s.absarc(ax, ay, r, a + Math.PI / 2, a + Math.PI * 1.5, false);
+  s.closePath();
+  return s;
+}
+function polyShape(pts) { return new THREE.Shape(pts.map(([x, y]) => V2(x, y))); }
+
+// Watch-style (cycloidal) tooth outline: radial dedendum flanks, ogival tips.
+function gearOutline(N, m, { add = 1.25, ded = 1.6, tw = 0.5, seg = 6, phase = 0 } = {}) {
+  const rp = m * N / 2, ra = rp + add * m, rr = rp - ded * m, p = TAU / N, h = tw * p / 2;
+  const pts = [];
+  for (let i = 0; i < N; i++) {
+    const c = phase + i * p;
+    pts.push(pol(rr, c - p / 2), pol(rr, c - h), pol(rp, c - h));
+    for (let k = 1; k < seg; k++) {
+      const u = -1 + 2 * k / seg;
+      pts.push(pol(rp + (ra - rp) * Math.sqrt(1 - u * u), c + h * u));
+    }
+    pts.push(pol(rp, c + h), pol(rr, c + h));
+  }
+  return { pts, rp, ra, rr };
+}
+function ratchetOutline(N, ra, depth) {
+  const p = TAU / N, rr = ra - depth, pts = [];
+  for (let i = 0; i < N; i++) {
+    const c = i * p;
+    pts.push(pol(rr, c), pol(ra, c + p * 0.72), pol(ra - depth * 0.12, c + p * 0.82));
+  }
+  return pts;
+}
+// Windows between the crossings (spokes) of a wheel.
+function crossingHoles(rIn, rOut, arms, w, phase = 0) {
+  const holes = [];
+  for (let j = 0; j < arms; j++) {
+    const a0 = phase + j * TAU / arms, a1 = a0 + TAU / arms;
+    const dO = Math.asin(w / 2 / rOut), dI = Math.asin(Math.min(0.95, w / 2 / rIn));
+    const p = new THREE.Path();
+    p.absarc(0, 0, rOut, a0 + dO, a1 - dO, false);
+    p.absarc(0, 0, rIn, a1 - dI, a0 + dI, true);
+    p.closePath();
+    holes.push(p);
+  }
+  return holes;
+}
+function wheelGeo(N, m, z0, t, { arms = 5, rim = 0.55, hub = 0.75, armW = 0.38, phase = 0 } = {}) {
+  const o = gearOutline(N, m, { phase });
+  const s = new THREE.Shape(o.pts);
+  s.holes.push(...crossingHoles(hub, o.rr - rim, arms, armW, phase + 0.3));
+  return { geo: extrude(s, t, z0, 0, 12), ...o };
+}
+function pinionGeo(N, m, z0, len, phase = 0) {
+  const o = gearOutline(N, m, { add: 0.95, ded: 1.7, tw: 0.38, seg: 5, phase });
+  return extrude(new THREE.Shape(o.pts), len, z0, 0, 8);
+}
+function mesh(geo, mat, layer = 0) {
+  const m = new THREE.Mesh(geo, mat);
+  if (layer) m.layers.set(layer);
+  return m;
+}
+function group(...children) { const g = new THREE.Group(); children.forEach(c => c && g.add(c)); return g; }
+
+// Text decal (engraving) on a flat surface. Drawn on layer 1 so it does not create outlines.
+function decal(text, sizeMM, { font = '600 120px "Inter Tight"', color = '#1b1b1d', letter = 0.08 } = {}) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d');
+  ctx.font = font;
+  const chars = [...text];
+  const spacing = letter * 120;
+  const w = Math.ceil(chars.reduce((s, ch) => s + ctx.measureText(ch).width + spacing, 0)) + 20;
+  c.width = w; c.height = 170;
+  ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'middle';
+  let x = 10;
+  for (const ch of chars) { ctx.fillText(ch, x, 88); x += ctx.measureText(ch).width + spacing; }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const h = sizeMM, wMM = h * c.width / c.height;
+  return mesh(new THREE.PlaneGeometry(wMM, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }), 1);
+}
+
+/* Jewel set in a sink, seen from above (pointing +z), at top height z. */
+function jewel(x, y, z, r = 0.42) {
+  r *= 1.45;
+  const g = group(mesh(extrude(circleShape(r, 0, 0, r * 0.22), 0.08, z - 0.03), MAT.jewel));
+  g.position.set(x, y, 0);
+  return g;
+}
+
+/* Blued screw with slot. Head top at z. Returns a slot group positioned at x, y. */
+function screw(x, y, z, r = 0.62, { slotAngle = Math.random() * Math.PI, shank = 1.4 } = {}) {
+  const head = mesh(extrude(circleShape(r), 0.34, z - 0.34, 0.07), MAT.blue);
+  const slot = mesh(new THREE.BoxGeometry(r * 2.05, r * 0.26, 0.06), MAT.ink);
+  slot.position.z = z + 0.005;
+  slot.rotation.z = slotAngle;
+  const body = mesh(cylZ(r * 0.48, z - 0.34 - shank, z - 0.34, 16), MAT.steel);
+  const g = group(head, slot, body);
+  g.position.set(x, y, 0);
+  return g;
+}
+
+/* ------------------------------------------------------------------ */
+/* Scene graph                                                         */
+/* ------------------------------------------------------------------ */
+const scene = new THREE.Scene();
+const intro = new THREE.Group();        // load-in animation
+const root = new THREE.Group();         // the whole watch, turned on scroll
+scene.add(intro); intro.add(root);
+
+const movementMount = new THREE.Group();  // moved out of the case and laid flat on scroll
+const movement = new THREE.Group();       // movement frame (caseback view coords)
+movement.rotation.y = Math.PI;            // dial faces +z (towards the camera)
+movementMount.add(movement);
+root.add(movementMount);
+
+const front = new THREE.Group();          // dial-side frame: +z towards the viewer of the dial
+front.rotation.y = Math.PI;
+movement.add(front);
+
+const PARTS = {};       // slot groups animated by anime.js
+const ROTORS = {};      // groups rotated every frame by the running movement
+const LABELS = [];
+
+function slot(name, parent, x = 0, y = 0, z = 0) {
+  const g = new THREE.Group();
+  g.name = name;
+  g.position.set(x, y, z);
+  parent.add(g);
+  PARTS[name] = g;
+  return g;
+}
+function rotor(name, parent) {
+  const g = new THREE.Group();
+  parent.add(g);
+  ROTORS[name] = g;
+  return g;
+}
+function label(text, target, anchor, side, group = 'move') {
+  LABELS.push({ text, target, anchor: new THREE.Vector3(...anchor), side, group, state: { o: 0 } });
+}
+
+/* ---------------------------- Pillar plate ------------------------ */
+{
+  const s = circleShape(R);
+  s.holes.push(circlePath(0.5, ...n(0.657, 0.667)), circlePath(0.5, ...n(-0.725, -0.592)));
+  const plate = slot('plate', movement);
+  plate.add(mesh(extrude(s, 1.3, -1.3, 0.12, 96), MAT.plate));
+  // Recess ring for the balance and the dial-side step
+  plate.add(mesh(extrude(circleShape(6.9, ...POS.balance, 6.6), 0.06, -0.02), MAT.sink));
+  for (const k of ['center', 'third', 'fourth', 'escape', 'pallet', 'balance']) {
+    plate.add(jewel(...POS[k], 0.05, k === 'balance' ? 0.36 : k === 'pallet' ? 0.3 : 0.38));
+  }
+  label('Pillar plate', plate, [-14.5, -6, 0], 'L');
+}
+
+/* ---------------------------- Barrel ------------------------------ */
+{
+  const s = slot('barrel', movement, ...POS.barrel);
+  const r = rotor('barrel', s);
+  const teeth = gearOutline(TRAIN.barrel.teeth, M.barrel);
+  const ring = new THREE.Shape(teeth.pts); ring.holes.push(circlePath(teeth.rr - 0.5));
+  r.add(mesh(extrude(ring, 0.42, 0.95), MAT.brass));
+  r.add(mesh(cylZ(teeth.rr - 0.25, 0.15, 1.37, 96), MAT.brass));
+  r.add(mesh(extrude(circleShape(teeth.rr - 1.0, 0, 0, 1.0), 0.06, 1.37), MAT.goldLo));
+  s.add(mesh(cylZ(0.95, 0.1, 2.95, 32), MAT.steel));  // barrel arbor
+  label('Mainspring barrel', s, [-6.5, 0, 1.3], 'L');
+}
+
+/* ---------------------------- Going train ------------------------- */
+function trainWheel(name, pos, wheel, pinion, { wz, wt = 0.22, pz, plen, arms, arbor = [0.05, 2.95], color = MAT.brass, phase = 0 }) {
+  const s = slot(name, movement, ...pos);
+  const r = rotor(name, s);
+  const w = wheelGeo(wheel.teeth, wheel.m, wz, wt, { arms, phase });
+  r.add(mesh(w.geo, color));
+  r.add(mesh(pinionGeo(pinion.teeth, pinion.m, pz, plen, phase), MAT.steel));
+  r.add(mesh(cylZ(0.17, arbor[0], arbor[1], 16), MAT.steel));
+  r.add(mesh(cylZ(0.55, wz - 0.05, wz + wt + 0.12, 24), MAT.steel)); // collet
+  return { slot: s, rp: w.rp };
+}
+const centerW = trainWheel('center', POS.center,
+  { teeth: TRAIN.center.teeth, m: M.center }, { teeth: TRAIN.centerPinion, m: M.barrel },
+  { wz: 1.45, pz: 0.88, plen: 0.52, arms: 5, arbor: [-3.05, 2.95] });
+const thirdW = trainWheel('third', POS.third,
+  { teeth: TRAIN.third.teeth, m: M.third }, { teeth: TRAIN.thirdPinion, m: M.center },
+  { wz: 1.85, pz: 1.38, plen: 0.4, arms: 4 });
+const fourthW = trainWheel('fourth', POS.fourth,
+  { teeth: TRAIN.fourth.teeth, m: M.fourth }, { teeth: TRAIN.fourthPinion, m: M.third },
+  { wz: 1.15, pz: 1.8, plen: 0.4, arms: 4, arbor: [-2.95, 2.95] });
+label('Centre wheel  1 rev / hour', centerW.slot, [-3.2, 3.5, 1.6], 'R');
+label('Third wheel', thirdW.slot, [-2.6, -1.4, 2.0], 'L');
+label('Fourth wheel  1 rev / min', fourthW.slot, [-2.5, -2.4, 1.3], 'L');
+
+/* ---------------------------- Escape wheel ------------------------ */
+const ESC = { re: 2.55, rr: 1.82 };
+{
+  const s = slot('escape', movement, ...POS.escape);
+  const r = rotor('escape', s);
+  const N = TRAIN.escape.teeth, p = TAU / N, pts = [];
+  for (let i = 0; i < N; i++) {
+    const b = -i * p;
+    pts.push(
+      pol(ESC.rr, b),
+      pol(ESC.rr + 0.35, b - 0.16 * p),
+      pol(ESC.re - 0.2, b - 0.4 * p),
+      pol(ESC.re, b - 0.56 * p),
+      pol(ESC.rr + 0.12, b - 0.26 * p),
+      pol(ESC.rr, b - 0.3 * p),
+    );
+  }
+  const sh = new THREE.Shape(pts);
+  sh.holes.push(...crossingHoles(0.42, ESC.rr - 0.28, 4, 0.2, 0.4));
+  r.add(mesh(extrude(sh, 0.2, 0.35, 0, 8), MAT.orange));
+  r.add(mesh(pinionGeo(TRAIN.escapePinion, M.fourth, 1.08, 0.42), MAT.steel));
+  r.add(mesh(cylZ(0.15, 0.05, 2.95, 16), MAT.steel));
+  r.add(mesh(cylZ(0.4, 0.3, 0.62, 20), MAT.steel));
+  label('Escape wheel  15 teeth', s, [1.8, -1.6, 0.5], 'R');
+}
+
+/* ---------------------------- Pallet fork ------------------------- */
+const PALLET = {};
+{
+  const P = POS.pallet, E = POS.escape, B = POS.balance;
+  const s = slot('pallet', movement, ...P);
+  const r = rotor('pallet', s);
+  const L = dist(B, P);
+  const u = [(B[0] - P[0]) / L, (B[1] - P[1]) / L], v = [-u[1], u[0]];
+  const toE = Math.atan2(P[1] - E[1], P[0] - E[0]);   // from escape centre towards pallet arbor
+  const shapes = [circleShape(0.48)];
+  const stones = [];
+  for (const sgn of [1, -1]) {
+    const a = toE + sgn * (Math.PI / 6);               // pallets span 60 deg of the escape wheel
+    const d = [Math.cos(a), Math.sin(a)];
+    const tip = [E[0] + d[0] * (ESC.re - 0.12) - P[0], E[1] + d[1] * (ESC.re - 0.12) - P[1]];
+    const root = [E[0] + d[0] * (ESC.re + 0.75) - P[0], E[1] + d[1] * (ESC.re + 0.75) - P[1]];
+    shapes.push(capsule(0, 0, root[0], root[1], 0.42));
+    stones.push({ tip, root, a });
+  }
+  const fl = L - 0.62 - 0.4;                          // fork reaches the impulse pin
+  const F = [u[0] * fl, u[1] * fl];
+  shapes.push(capsule(0, 0, F[0], F[1], 0.34));
+  for (const sgn of [1, -1]) {
+    shapes.push(capsule(F[0] + v[0] * 0.18 * sgn, F[1] + v[1] * 0.18 * sgn,
+      F[0] + u[0] * 0.55 + v[0] * 0.27 * sgn, F[1] + u[1] * 0.55 + v[1] * 0.27 * sgn, 0.17));
+  }
+  r.add(mesh(extrude(shapes, 0.24, 0.36, 0, 12), MAT.orange));
+  for (const st of stones) {
+    const len = dist(st.tip, st.root);
+    const box = mesh(new THREE.BoxGeometry(len, 0.26, 0.3), MAT.jewel);
+    box.position.set((st.tip[0] + st.root[0]) / 2, (st.tip[1] + st.root[1]) / 2, 0.47);
+    box.rotation.z = st.a;
+    r.add(box);
+  }
+  r.add(mesh(cylZ(0.14, 0.05, 1.32, 12), MAT.steel));
+  r.add(mesh(cylZ(0.07, 0.25, 0.72, 8), MAT.steel).translateX(F[0] - u[0] * 0.25).translateY(F[1] - u[1] * 0.25)); // guard pin
+  PALLET.u = u;
+  label('Pallet fork', s, [u[0] * 2, u[1] * 2, 0.5], 'R');
+}
+
+/* ---------------------------- Balance ----------------------------- */
+const HAIR = { turns: 12.5, r0: 0.62, r1: 3.55, z: 2.38, n: 0 };
+{
+  const s = slot('balance', movement, ...POS.balance);
+  const r = rotor('balance', s);
+  const ro = 6.1, ri = 5.62;
+  r.add(mesh(extrude(circleShape(ro, 0, 0, ri), 0.5, 1.8, 0.06, 96), MAT.orange));
+  const arms = [];
+  for (let i = 0; i < 3; i++) {
+    const a = Math.PI / 2 + i * TAU / 3;
+    arms.push(capsule(Math.cos(a) * 0.4, Math.sin(a) * 0.4, Math.cos(a) * (ri + 0.1), Math.sin(a) * (ri + 0.1), 0.46));
+  }
+  arms.push(circleShape(0.75));
+  r.add(mesh(extrude(arms, 0.2, 1.95, 0, 12), MAT.orange));
+  r.add(mesh(cylZ(0.13, 0.02, 3.62, 12), MAT.steel));                 // staff
+  r.add(mesh(cylZ(1.0, 0.38, 0.56, 48), MAT.steel));                  // impulse roller
+  r.add(mesh(cylZ(0.55, 0.6, 0.74, 32), MAT.steel));                  // safety roller
+  const pin = mesh(cylZ(0.11, 0.18, 0.6, 12), MAT.jewel);             // impulse pin (ruby)
+  pin.position.set(-PALLET.u[0] * 0.62, -PALLET.u[1] * 0.62, 0);
+  r.add(pin);
+  r.add(mesh(cylZ(0.55, HAIR.z - 0.05, HAIR.z + 0.16, 24), MAT.steel)); // collet
+  // Hairspring: an Archimedean spiral redrawn every frame so it breathes with the balance.
+  HAIR.n = Math.round(HAIR.turns * 96);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((HAIR.n + 1) * 3), 3));
+  HAIR.line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: '#1c2747' }));
+  HAIR.line.layers.set(1);
+  HAIR.line.frustumCulled = false;
+  s.add(HAIR.line);
+  // Stud holding the outer end
+  const outerA = HAIR.turns * TAU;
+  const stud = mesh(new THREE.BoxGeometry(0.5, 0.5, 0.55), MAT.steel);
+  stud.position.set(Math.cos(outerA) * (HAIR.r1 + 0.25), Math.sin(outerA) * (HAIR.r1 + 0.25), HAIR.z + 0.25);
+  s.add(stud);
+  label('Balance  2.5 Hz', s, [-4.3, 4.3, 2.3], 'R');
+  label('Hairspring', s, [2.4, -1.2, HAIR.z], 'R');
+}
+
+/* ---------------------------- Bridges ----------------------------- */
+function rimArc(a0, a1, r = 0.985, steps = 40) {
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = (a0 + (a1 - a0) * i / steps) * Math.PI / 180;
+    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  return pts;
+}
+const scalePts = pts => pts.map(([x, y]) => [x * R, y * R]);
+const BRIDGE_Z = [2.15, 2.95];
+{
+  // Barrel bridge: covers the top-left half and carries the centre wheel jewel.
+  const pts = scalePts([...rimArc(55, 216), [-0.655, -0.575], [-0.21, -0.152], [0.078, -0.122], [0.565, 0.31], [0.565, 0.8]]);
+  const s = slot('barrelBridge', movement);
+  const sh = polyShape(pts);
+  s.add(mesh(extrude(sh, BRIDGE_Z[1] - BRIDGE_Z[0], BRIDGE_Z[0], 0.09), MAT.bridge));
+  s.add(jewel(...POS.center, BRIDGE_Z[1]));
+  const t1 = decal('SEVENTEEN', 0.95); t1.position.set(...n(0.33, 0.43), BRIDGE_Z[1] + 0.01); t1.rotation.z = 0.68; s.add(t1);
+  const t2 = decal('17  JEWELS', 0.95); t2.position.set(...n(0.38, 0.33), BRIDGE_Z[1] + 0.01); t2.rotation.z = 0.68; s.add(t2);
+  const t3 = decal('SWISS', 0.95); t3.position.set(...n(-0.47, -0.33), BRIDGE_Z[1] + 0.01); t3.rotation.z = 0.78; s.add(t3);
+  label('Barrel bridge', s, [-12.5, 8, BRIDGE_Z[1]], 'L');
+}
+{
+  // Train wheel bridge: third, fourth and escape pivots.
+  const pts = scalePts([[-0.2, -0.17], [0.085, -0.142], [0.25, -0.36], [0.4, -0.62], [0.49, -0.83], ...rimArc(-61, -128), [-0.64, -0.59]]);
+  const s = slot('trainBridge', movement);
+  s.add(mesh(extrude(polyShape(pts), BRIDGE_Z[1] - BRIDGE_Z[0], BRIDGE_Z[0], 0.09), MAT.bridge));
+  for (const k of ['third', 'fourth', 'escape']) s.add(jewel(...POS[k], BRIDGE_Z[1], 0.4));
+  label('Train wheel bridge', s, [-4, -13.5, BRIDGE_Z[1]], 'L');
+}
+{
+  // Pallet bridge: small bar under the balance.
+  const A = n(0.285, -0.535), Bp = n(0.47, -0.33);
+  const s = slot('palletBridge', movement);
+  s.add(mesh(extrude([capsule(...A, ...Bp, 2.1)], 0.5, 0.82, 0.07), MAT.bridge));
+  s.add(jewel(...POS.pallet, 1.32, 0.3));
+  label('Pallet bridge', s, [A[0], A[1], 1.3], 'L');
+  PALLET.screwA = A; PALLET.screwB = Bp;
+}
+const COCK_Z = [2.78, 3.55];
+{
+  // Balance cock: foot at the right-hand rim, arm out to the balance staff.
+  const B = POS.balance;
+  const pts = [...rimArc(30, -4).map(([x, y]) => [x * R, y * R])];
+  const end = [];
+  for (let i = 0; i <= 16; i++) {
+    const a = (-60 - 180 * i / 16) * Math.PI / 180;     // round end around the staff
+    end.push([B[0] + Math.cos(a) * 1.9, B[1] + Math.sin(a) * 1.9]);
+  }
+  const s = slot('cock', movement);
+  const sh = polyShape([...pts, ...scalePts([[0.64, -0.29]]), ...end.reverse(), ...scalePts([[0.6, -0.12]])]);
+  s.add(mesh(extrude(sh, COCK_Z[1] - COCK_Z[0], COCK_Z[0], 0.09), MAT.bridge));
+  // Incabloc shock setting and the regulator index
+  s.add(mesh(extrude(circleShape(1.2, ...B, 0.55), 0.12, COCK_Z[1]), MAT.steel));
+  s.add(jewel(...B, COCK_Z[1] + 0.1, 0.32));
+  const lyre = new THREE.Shape(); lyre.absarc(B[0], B[1], 0.85, 0.5, TAU - 0.5, false); lyre.absarc(B[0], B[1], 0.68, TAU - 0.5, 0.5, true);
+  s.add(mesh(extrude(lyre, 0.06, COCK_Z[1] + 0.12), MAT.steel));
+  const ia = 62 * Math.PI / 180;
+  s.add(mesh(extrude([capsule(B[0], B[1], B[0] + Math.cos(ia) * 8.2, B[1] + Math.sin(ia) * 8.2, 0.42), circleShape(1.25, ...B, 1.0)], 0.12, COCK_Z[1] + 0.01), MAT.steel));
+  label('Balance cock', s, [B[0] + 3.5, B[1] + 4.6, COCK_Z[1]], 'R');
+}
+
+/* ---------------------------- Winding wheels ---------------------- */
+const WIND_Z = [2.95, 3.3];
+{
+  const s = slot('ratchet', movement, ...POS.barrel);
+  const r = rotor('ratchet', s);
+  const sh = new THREE.Shape(ratchetOutline(60, 6.95, 0.42).map(p => p)); sh.holes.push(circlePath(1.0));
+  r.add(mesh(extrude(sh, WIND_Z[1] - WIND_Z[0], WIND_Z[0], 0, 4), MAT.steel));
+  label('Ratchet wheel', s, [-5.2, 3.6, WIND_Z[1]], 'L');
+}
+{
+  const s = slot('crownWheel', movement, ...POS.crownW);
+  const r = rotor('crownWheel', s);
+  const o = gearOutline(44, 2 * 4.55 / 44, { add: 1.1, ded: 1.4, tw: 0.48, seg: 4 });
+  const sh = new THREE.Shape(o.pts); sh.holes.push(circlePath(1.0));
+  r.add(mesh(extrude(sh, 0.3, WIND_Z[0], 0, 4), MAT.steel));
+  label('Crown wheel', s, [3.2, 3.4, WIND_Z[1]], 'R');
+}
+{
+  // Click and click spring hold the ratchet against the mainspring.
+  const Br = POS.barrel, pa = -126 * Math.PI / 180, ta = -100 * Math.PI / 180;
+  const pivot = [Br[0] + Math.cos(pa) * 8.9, Br[1] + Math.sin(pa) * 8.9];
+  const tip = [Br[0] + Math.cos(ta) * 6.75, Br[1] + Math.sin(ta) * 6.75];
+  const s = slot('click', movement);
+  s.add(mesh(extrude([capsule(...pivot, ...tip, 0.75), circleShape(1.05, ...pivot)], 0.3, WIND_Z[0], 0.05), MAT.steel));
+  const spring = new THREE.Shape();
+  spring.absarc(pivot[0], pivot[1], 2.6, 0.2 + pa, 1.15 + pa, false);
+  spring.absarc(pivot[0], pivot[1], 2.35, 1.15 + pa, 0.2 + pa, true);
+  s.add(mesh(extrude(spring, 0.22, WIND_Z[0], 0), MAT.steel));
+  PALLET.clickPivot = pivot;
+  label('Click', s, [pivot[0], pivot[1], WIND_Z[1]], 'L');
+}
+
+/* ---------------------------- Screws ------------------------------ */
+const SCREWS = [
+  // [name, x, y, top z, radius, parent bridge]
+  ['scrBB1', ...n(-0.365, 0.772), BRIDGE_Z[1] + 0.34, 0.62, 'barrelBridge'],
+  ['scrBB2', ...n(0.435, 0.611), BRIDGE_Z[1] + 0.34, 0.62, 'barrelBridge'],
+  ['scrBB3', ...n(-0.635, -0.412), BRIDGE_Z[1] + 0.34, 0.62, 'barrelBridge'],
+  ['scrTB1', ...n(-0.44, -0.684), BRIDGE_Z[1] + 0.34, 0.62, 'trainBridge'],
+  ['scrTB2', ...n(0.395, -0.77), BRIDGE_Z[1] + 0.34, 0.62, 'trainBridge'],
+  ['scrCock', ...n(0.836, 0.189), COCK_Z[1] + 0.34, 0.66, 'cock'],
+  ['scrPB1', ...PALLET.screwA, 1.32 + 0.3, 0.48, 'palletBridge'],
+  ['scrPB2', ...PALLET.screwB, 1.32 + 0.3, 0.48, 'palletBridge'],
+  ['scrRatchet', ...POS.barrel, WIND_Z[1] + 0.42, 1.2, 'ratchet'],
+  ['scrCrown', ...POS.crownW, WIND_Z[1] + 0.36, 0.95, 'crownWheel'],
+  ['scrClick', ...PALLET.clickPivot, WIND_Z[1] + 0.3, 0.6, 'click'],
+];
+for (const [name, x, y, z, r] of SCREWS) {
+  const s = slot(name, movement, x, y);
+  const sc = screw(0, 0, z, r);
+  s.add(sc);
+}
+
+/* ---------------------------- Dial side: keyless + motion works -- */
+const KEY_Z = -1.3;
+{
+  const s = slot('keyless', movement);
+  // Winding stem along +y into the pendant, in its groove in the plate
+  const stem = mesh(new THREE.CylinderGeometry(0.42, 0.42, 19.5, 16), MAT.steel);
+  stem.position.set(0, 18.25, -0.7); s.add(stem);
+  const wp = gearOutline(16, 0.14, { add: 1, ded: 1.4, seg: 4 });
+  const wpin = mesh(extrude(new THREE.Shape(wp.pts), 1.2, -0.6, 0, 4), MAT.steel);
+  wpin.rotation.x = -Math.PI / 2; wpin.position.set(0, 15.4, -0.7); s.add(wpin);       // winding pinion
+  const spin = mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.6, 12), MAT.steel);
+  spin.position.set(0, 13.0, -0.7); s.add(spin);                                       // sliding pinion
+  // Setting lever, yoke and jumper: flat steel parts under the dial
+  s.add(mesh(extrude([capsule(-3.2, 9.2, -0.6, 13.4, 1.3), capsule(-3.2, 9.2, -6.4, 6.6, 1.0), circleShape(1.1, -3.2, 9.2)], 0.25, KEY_Z - 0.3, 0.05), MAT.steel));
+  s.add(mesh(extrude([capsule(1.8, 12.9, 5.2, 9.6, 1.1), capsule(5.2, 9.6, 6.4, 4.4, 0.8), circleShape(0.95, 5.2, 9.6)], 0.22, KEY_Z - 0.55, 0.05), MAT.steel));
+  s.add(mesh(extrude([capsule(-6.4, 6.6, -9.8, 3.2, 0.7), capsule(-9.8, 3.2, -11.6, 6.8, 0.55)], 0.18, KEY_Z - 0.3, 0.04), MAT.steel));
+  // Setting wheels
+  for (const [x, y, N, rp] of [[3.3, 8.2, 18, 1.3], [4.9, 5.9, 16, 1.15]]) {
+    const o = gearOutline(N, 2 * rp / N, { seg: 4 });
+    const g = mesh(extrude(new THREE.Shape(o.pts), 0.22, KEY_Z - 0.6, 0, 4), MAT.brass);
+    g.position.set(x, y, 0); s.add(g);
+  }
+  label('Keyless works', s, [-3.2, 9.2, KEY_Z - 0.3], 'L');
+}
+const MOTION = { cannon: 10, minute: 30, minutePinion: 8, hour: 32 };
+const MW_POS = (() => { const d = (MOTION.cannon + MOTION.minute) * 0.266 / 2, a = 30 * Math.PI / 180; return [Math.cos(a) * d, Math.sin(a) * d]; })();
+{
+  const s = slot('cannon', movement);
+  const r = rotor('cannon', s);
+  r.add(mesh(pinionGeo(MOTION.cannon, 0.266, KEY_Z - 0.6, 0.3), MAT.steel));
+  r.add(mesh(cylZ(0.5, -3.15, KEY_Z, 24), MAT.steel));
+  const mw = slot('minuteWheel', movement, ...MW_POS);
+  const mr = rotor('minuteWheel', mw);
+  const o = gearOutline(MOTION.minute, 0.266, { seg: 4 });
+  mr.add(mesh(extrude(new THREE.Shape(o.pts), 0.2, KEY_Z - 0.55, 0, 4), MAT.brass));
+  mr.add(mesh(pinionGeo(MOTION.minutePinion, 0.266, KEY_Z - 0.95, 0.32), MAT.steel));
+  mr.add(mesh(cylZ(0.25, KEY_Z - 1.0, KEY_Z, 12), MAT.steel));
+  const hw = slot('hourWheel', movement);
+  const hr = rotor('hourWheel', hw);
+  const ho = gearOutline(MOTION.hour, 0.266, { seg: 4 });
+  const hs = new THREE.Shape(ho.pts); hs.holes.push(...crossingHoles(1.05, ho.rr - 0.45, 4, 0.5));
+  hr.add(mesh(extrude(hs, 0.2, KEY_Z - 0.95, 0, 4), MAT.brass));
+  hr.add(mesh(cylZ(0.85, -2.98, KEY_Z - 0.75, 24), MAT.brass));
+  label('Hour wheel', hw, [-3.2, -2, KEY_Z - 0.9], 'L');
+  label('Minute wheel', mw, [1.6, 1.6, KEY_Z - 0.5], 'R');
+}
+
+/* ---------------------------- Dial and hands ---------------------- */
+const DIAL = { r: 19.4, z0: 2.32, z1: 2.68, sub: [0, -10.01] };
+function dialTexture() {
+  const S = 2048, c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'), k = S / 2 / DIAL.r;
+  const P = (mx, my) => [S / 2 + mx * k, S / 2 - my * k];
+  x.fillStyle = '#f6f1e6'; x.fillRect(0, 0, S, S);
+  x.strokeStyle = '#141414'; x.fillStyle = '#141414';
+  // Railway minute track
+  const ring = (r, w) => { x.lineWidth = w * k; x.beginPath(); x.arc(S / 2, S / 2, r * k, 0, TAU); x.stroke(); };
+  ring(18.35, 0.09); ring(17.45, 0.09);
+  for (let i = 0; i < 60; i++) {
+    const a = i / 60 * TAU, five = i % 5 === 0;
+    x.lineWidth = (five ? 0.22 : 0.09) * k;
+    x.strokeStyle = five ? '#e8442e' : '#141414';
+    const [x0, y0] = P(Math.sin(a) * 17.45, Math.cos(a) * 17.45), [x1, y1] = P(Math.sin(a) * 18.35, Math.cos(a) * 18.35);
+    x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke();
+  }
+  x.strokeStyle = '#141414';
+  // Roman numerals, radial; VI is left out for the small seconds
+  const nums = ['XII', 'I', 'II', 'III', 'IIII', 'V', '', 'VII', 'VIII', 'IX', 'X', 'XI'];
+  x.font = `700 ${3.3 * k}px "Cormorant Garamond", Georgia, serif`;
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  nums.forEach((t, i) => {
+    if (!t) return;
+    const a = i / 12 * TAU, [px, py] = P(Math.sin(a) * 14.7, Math.cos(a) * 14.7);
+    x.save(); x.translate(px, py); x.rotate(a); x.fillText(t, 0, 0); x.restore();
+  });
+  // Small seconds
+  const [sx, sy] = P(...DIAL.sub);
+  x.lineWidth = 0.08 * k;
+  x.beginPath(); x.arc(sx, sy, 4.6 * k, 0, TAU); x.stroke();
+  x.beginPath(); x.arc(sx, sy, 3.85 * k, 0, TAU); x.stroke();
+  for (let i = 0; i < 60; i++) {
+    const a = i / 60 * TAU, ten = i % 10 === 0, r0 = ten ? 3.55 : 3.85;
+    x.lineWidth = (ten ? 0.16 : 0.07) * k;
+    x.beginPath(); x.moveTo(sx + Math.sin(a) * r0 * k, sy - Math.cos(a) * r0 * k); x.lineTo(sx + Math.sin(a) * 4.6 * k, sy - Math.cos(a) * 4.6 * k); x.stroke();
+  }
+  x.font = `600 ${1.05 * k}px "Inter Tight", sans-serif`;
+  [10, 20, 30, 40, 50, 60].forEach((t, i) => {
+    const a = (i + 1) / 6 * TAU;
+    x.fillText(String(t), sx + Math.sin(a) * 2.75 * k, sy - Math.cos(a) * 2.75 * k);
+  });
+  x.font = `500 ${0.95 * k}px "Inter Tight", sans-serif`;
+  x.fillText('SEVENTEEN  JEWELS', ...P(0, 7.6));
+  x.fillStyle = '#e8442e'; x.font = `600 ${0.8 * k}px "JetBrains Mono", monospace`;
+  x.fillText('18000 A/h', ...P(0, -4.2));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+{
+  const s = slot('dial', front);
+  const body = new THREE.Shape(); body.absarc(0, 0, DIAL.r, 0, TAU, false);
+  body.holes.push(circlePath(0.9), circlePath(0.45, ...DIAL.sub));
+  s.add(mesh(extrude(body, DIAL.z1 - DIAL.z0 - 0.01, DIAL.z0, 0.08, 96), MAT.dial));
+  const face = mesh(new THREE.CircleGeometry(DIAL.r - 0.08, 128), new THREE.MeshBasicMaterial({ map: dialTexture() }), 1);
+  face.position.z = DIAL.z1 + 0.003;
+  s.add(face);
+  label('Enamel dial', s, [-12, -9, DIAL.z1], 'L', 'front');
+}
+function breguetHand(len, moonAt, moonR, width, tail = 0) {
+  const shapes = [
+    polyShape([[-width / 2, -tail], [width / 2, -tail], [width * 0.28, moonAt - moonR * 0.8], [-width * 0.28, moonAt - moonR * 0.8]]),
+    polyShape([[-width * 0.3, moonAt + moonR * 0.8], [width * 0.3, moonAt + moonR * 0.8], [0.02, len], [-0.02, len]]),
+    circleShape(width * 1.35),
+  ];
+  const moon = new THREE.Shape(); moon.absarc(0, moonAt, moonR, 0, TAU, false); moon.holes.push(circlePath(moonR * 0.62, 0, moonAt + moonR * 0.12));
+  shapes.push(moon);
+  return shapes;
+}
+{
+  const hourS = slot('hourHand', front), minS = slot('minuteHand', front), secS = slot('secondHand', front, ...DIAL.sub);
+  rotor('hourHand', hourS).add(mesh(extrude(breguetHand(10.2, 7.6, 1.25, 0.85), 0.12, 2.86, 0, 24), MAT.hand));
+  rotor('minuteHand', minS).add(mesh(extrude(breguetHand(15.6, 12.4, 1.0, 0.7), 0.12, 3.06, 0, 24), MAT.hand));
+  rotor('secondHand', secS).add(mesh(extrude([polyShape([[-0.12, -1.3], [0.12, -1.3], [0.04, 4.2], [-0.04, 4.2]]), circleShape(0.4)], 0.08, 2.8, 0, 16), MAT.hand));
+  hourS.add(mesh(cylZ(0.3, 2.98, 3.24, 16), MAT.hand));
+  label('Breguet hands', minS, [0, 12.4, 3.1], 'R', 'front');
+}
+
+/* ---------------------------- Case -------------------------------- */
+const caseRoot = new THREE.Group(); root.add(caseRoot);
+const lathe = (pts, seg = 160) => { const g = new THREE.LatheGeometry(pts.map(([r, z]) => V2(r, z)), seg); g.rotateX(Math.PI / 2); return g; };
+{
+  const band = slot('band', caseRoot);
+  band.add(mesh(lathe([[20.55, -4.7], [22.2, -4.7], [23.0, -3.8], [23.45, -1.6], [23.45, 1.6], [23.0, 3.7], [22.2, 4.6], [20.55, 4.6], [20.55, -4.7]]), MAT.gold));
+
+  const bezel = slot('bezel', caseRoot);
+  bezel.add(mesh(lathe([[19.25, 4.6], [22.3, 4.6], [22.75, 5.2], [22.25, 6.45], [20.9, 7.05], [19.6, 7.05], [19.25, 6.6], [19.25, 4.6]]), MAT.gold));
+  const RC = 60, cap = 19.6, theta = Math.asin(cap / RC);
+  const glass = new THREE.SphereGeometry(RC, 96, 12, 0, TAU, 0, theta);
+  glass.rotateX(Math.PI / 2); glass.translate(0, 0, 6.7 - Math.sqrt(RC * RC - cap * cap));
+  bezel.add(mesh(glass, MAT.glass, 1));
+  label('Bezel and crystal', bezel, [-17, 11, 6.8], 'L', 'front');
+
+  // Pendant, crown and bow at twelve o'clock
+  const pendant = slot('pendant', caseRoot);
+  const pg = new THREE.LatheGeometry([[0, 22.6], [3.1, 22.6], [2.9, 23.6], [2.05, 24.8], [2.0, 26.0], [2.5, 26.4], [2.5, 27.2], [0, 27.2]].map(([r, y]) => V2(r, y)), 48);
+  pendant.add(mesh(pg, MAT.gold));
+  const BOW_GAP = 0.3;
+  const bow = new THREE.TorusGeometry(8.4, 0.95, 16, 120, TAU - 2 * BOW_GAP);
+  bow.rotateZ(-Math.PI / 2 + BOW_GAP);
+  const bowM = mesh(bow, MAT.gold); bowM.position.set(0, 32.6, 0);
+  pendant.add(bowM);
+  for (const sx of [-1, 1]) {
+    const knob = mesh(new THREE.SphereGeometry(1.15, 20, 12), MAT.gold);
+    knob.position.set(sx * Math.sin(BOW_GAP) * 8.4, 32.6 - Math.cos(BOW_GAP) * 8.4, 0); pendant.add(knob);
+  }
+  const crown = slot('crown', caseRoot);
+  const fl = [];
+  for (let i = 0; i < 64; i++) { const a = i / 64 * TAU; fl.push(pol(i % 2 ? 3.05 : 3.45, a)); }
+  const cg = extrude(new THREE.Shape(fl), 3.1, 0, 0.18, 6); cg.rotateX(-Math.PI / 2); cg.translate(0, 27.3, 0);
+  crown.add(mesh(cg, MAT.gold));
+  const top = new THREE.SphereGeometry(2.6, 32, 12, 0, TAU, 0, Math.PI / 2); top.scale(1, 0.45, 1); top.translate(0, 30.4, 0);
+  crown.add(mesh(top, MAT.goldLo));
+  label('Crown', crown, [3.4, 29, 0], 'R', 'front');
+
+  // Hinged caseback (hinge at six o'clock)
+  const hinge = slot('hinge', caseRoot, 0, -22.9, -4.75);
+  const back = new THREE.Group(); back.position.set(0, 22.9, 4.75); hinge.add(back);
+  back.add(mesh(lathe([[0.001, -8.0], [9, -7.75], [16, -7.0], [21.3, -5.9], [22.6, -5.0], [22.6, -4.72], [21.6, -4.72], [20.2, -5.5], [15.5, -6.5], [8.5, -7.2], [0.001, -7.4]]), MAT.gold));
+  for (const rr of [6, 11.5, 16.5]) {
+    const t = new THREE.TorusGeometry(rr, 0.14, 8, 140);
+    const zz = rr < 9 ? -7.86 : rr < 14 ? -7.42 : -6.86;
+    const m = mesh(t, MAT.goldLo); m.position.z = zz; back.add(m);
+  }
+  const knuckle = mesh(new THREE.CylinderGeometry(0.75, 0.75, 7, 20), MAT.goldLo);
+  knuckle.rotation.z = Math.PI / 2; hinge.add(knuckle);
+  label('Hinged caseback', hinge, [0, 8, -7.5], 'L', 'case');
+}
+
+/* ------------------------------------------------------------------ */
+/* Renderer + ink outline pass                                         */
+/* ------------------------------------------------------------------ */
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setClearColor('#e8e2d9', 1);
+const camera = new THREE.PerspectiveCamera(30, 1, 5, 2000);
+camera.layers.enable(1);
+
+scene.add(new THREE.HemisphereLight('#ffffff', '#b7aea2', 1.5));
+const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(-40, 70, 90); scene.add(key);
+const rim = new THREE.DirectionalLight('#ffffff', 0.6); rim.position.set(60, -20, -80); scene.add(rim);
+
+let colorRT, idRT;
+const idMaterial = new THREE.ShaderMaterial({
+  uniforms: { uId: { value: 0 } },
+  vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+  fragmentShader: `uniform float uId; varying vec3 vN; void main(){ vec3 nn = normalize(vN) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = vec4(nn * .5 + .5, uId); }`,
+  side: THREE.DoubleSide,
+});
+// Each mesh writes its own id into alpha so touching parts still get a line between them.
+scene.traverse(o => {
+  if (!o.isMesh) return;
+  const id = ((o.id * 0.6180339887) % 1) * 0.9 + 0.05;
+  o.onBeforeRender = (r, s, c, g, mat) => { if (mat === idMaterial) { idMaterial.uniforms.uId.value = id; idMaterial.uniformsNeedUpdate = true; } };
+});
+const composite = new THREE.ShaderMaterial({
+  uniforms: {
+    tColor: { value: null }, tId: { value: null }, tDepth: { value: null },
+    texel: { value: new THREE.Vector2() }, near: { value: camera.near }, far: { value: camera.far },
+    ink: { value: new THREE.Color('#141414') }, px: { value: 1 },
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+  fragmentShader: `
+    uniform sampler2D tColor, tId, tDepth; uniform vec2 texel; uniform float near, far, px; uniform vec3 ink; varying vec2 vUv;
+    float lin(float d){ float z = d * 2. - 1.; return 2. * near * far / (far + near - z * (far - near)); }
+    void main(){
+      vec4 c = texture2D(tColor, vUv);
+      vec4 i0 = texture2D(tId, vUv); float d0 = lin(texture2D(tDepth, vUv).r);
+      float nE = 0., dE = 0., idE = 0.;
+      for (int k = 0; k < 8; k++) {
+        vec2 o = k == 0 ? vec2(1,0) : k == 1 ? vec2(-1,0) : k == 2 ? vec2(0,1) : k == 3 ? vec2(0,-1) : k == 4 ? vec2(.7,.7) : k == 5 ? vec2(-.7,.7) : k == 6 ? vec2(.7,-.7) : vec2(-.7,-.7);
+        vec2 uv = vUv + o * texel * px;
+        vec4 i1 = texture2D(tId, uv); float d1 = lin(texture2D(tDepth, uv).r);
+        nE = max(nE, length(i1.rgb - i0.rgb));
+        dE = max(dE, max(d1 - d0, 0.) / d0);
+        idE = max(idE, step(.002, abs(i1.a - i0.a)) * step(d0, d1 + .5));
+      }
+      float e = max(max(smoothstep(.28, .55, nE), smoothstep(.01, .03, dE)), idE);
+      gl_FragColor = vec4(mix(c.rgb, ink, e), 1.);
+      #include <colorspace_fragment>
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), composite);
+const quadScene = new THREE.Scene(); quadScene.add(quad);
+const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+function resize() {
+  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+  const W = Math.floor(w * dpr), H = Math.floor(h * dpr);
+  colorRT?.dispose(); idRT?.dispose();
+  colorRT = new THREE.WebGLRenderTarget(W, H, { samples: 4, type: THREE.HalfFloatType });
+  idRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(W, H) });
+  composite.uniforms.tColor.value = colorRT.texture;
+  composite.uniforms.tId.value = idRT.texture;
+  composite.uniforms.tDepth.value = idRT.depthTexture;
+  composite.uniforms.texel.value.set(1 / W, 1 / H);
+  composite.uniforms.px.value = dpr >= 1.5 ? 1.6 : 1.1;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+function render() {
+  // 1. normals + per-part id + depth
+  scene.overrideMaterial = idMaterial;
+  camera.layers.set(0);
+  renderer.setRenderTarget(idRT);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  renderer.render(scene, camera);
+  // 2. shaded colour (everything, including glass, hairspring, engravings)
+  scene.overrideMaterial = null;
+  camera.layers.enable(1);
+  renderer.setRenderTarget(colorRT);
+  renderer.setClearColor('#e8e2d9', 1);
+  renderer.clear();
+  renderer.render(scene, camera);
+  // 3. composite with ink lines
+  renderer.setRenderTarget(null);
+  renderer.render(quadScene, quadCam);
+}
+
+/* ------------------------------------------------------------------ */
+/* The running movement                                                */
+/* ------------------------------------------------------------------ */
+const ESC_STEP = TAU / (2 * TRAIN.escape.teeth);   // half a tooth per beat
+const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+let mechTime = (Date.now() - midnight.getTime()) / 1000;
+let rate = 1, lastNow = performance.now(), beatsSinceLoad = 0, startBeat = Math.floor(mechTime * BEATS_PER_SEC);
+const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+function updateHairspring(theta) {
+  const arr = HAIR.line.geometry.attributes.position.array;
+  const amp = BALANCE_AMPLITUDE * Math.PI / 180;
+  for (let i = 0; i <= HAIR.n; i++) {
+    const s = i / HAIR.n;
+    const a = s * HAIR.turns * TAU + theta * (1 - s);
+    const r = (HAIR.r0 + (HAIR.r1 - HAIR.r0) * s) * (1 + 0.05 * (theta / amp) * Math.sin(Math.PI * s));
+    arr[i * 3] = Math.cos(a) * r; arr[i * 3 + 1] = Math.sin(a) * r; arr[i * 3 + 2] = HAIR.z + 0.08;
+  }
+  HAIR.line.geometry.attributes.position.needsUpdate = true;
+}
+
+function tickMovement(now) {
+  const dt = Math.min(0.1, (now - lastNow) / 1000); lastNow = now;
+  mechTime += dt * rate;
+  const beatsF = mechTime * BEATS_PER_SEC;
+  const k = Math.floor(beatsF), f = beatsF - k;
+  beatsSinceLoad = k - startBeat;
+  const lift = LIFT_ANGLE / 2 / BALANCE_AMPLITUDE / Math.PI;   // fraction of a beat spent inside the lift angle
+  const esc = k + smooth(f / (lift * 2.2));                      // escape wheel advances while the pin is in the fork
+  const escapeA = -esc * ESC_STEP;
+  const fourthA = -escapeA * TRAIN.escapePinion / TRAIN.fourth.teeth;
+  const thirdA = -fourthA * TRAIN.fourthPinion / TRAIN.third.teeth;
+  const centerA = -thirdA * TRAIN.thirdPinion / TRAIN.center.teeth;
+  const barrelA = -centerA * TRAIN.centerPinion / TRAIN.barrel.teeth;
+  const theta = BALANCE_AMPLITUDE * Math.PI / 180 * Math.sin(Math.PI * beatsF);
+  const thetaDeg = theta * 180 / Math.PI;
+  // The fork is flicked from one banking pin to the other while the impulse pin is inside the lift angle
+  const fork = -8 * Math.PI / 180 * clamp(thetaDeg / (LIFT_ANGLE / 2), -1, 1);
+
+  ROTORS.escape.rotation.z = escapeA;
+  ROTORS.fourth.rotation.z = fourthA;
+  ROTORS.third.rotation.z = thirdA;
+  ROTORS.center.rotation.z = centerA;
+  ROTORS.barrel.rotation.z = barrelA;
+  ROTORS.balance.rotation.z = theta;
+  ROTORS.pallet.rotation.z = fork;
+  updateHairspring(theta);
+  // Motion works: cannon pinion turns with the centre wheel, hour wheel 12x slower
+  ROTORS.cannon.rotation.z = centerA;
+  ROTORS.minuteWheel.rotation.z = -centerA * MOTION.cannon / MOTION.minute;
+  ROTORS.hourWheel.rotation.z = centerA / 12;
+  // Hands, seen from the dial: clockwise is negative
+  ROTORS.secondHand.rotation.z = -fourthA;
+  ROTORS.minuteHand.rotation.z = -centerA;
+  ROTORS.hourHand.rotation.z = -centerA / 12;
+  return { mechTime };
+}
+
+const clockEl = document.getElementById('clock'), beatsEl = document.getElementById('beats');
+let lastClock = '';
+function updateHud() {
+  const t = ((mechTime % 86400) + 86400) % 86400;
+  const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = Math.floor(t) % 60;
+  const str = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  if (str !== lastClock) { clockEl.textContent = str; lastClock = str; }
+  beatsEl.textContent = `${beatsSinceLoad.toLocaleString('en-US')} beats since load`;
+}
+const speedBtn = document.getElementById('speed');
+speedBtn.addEventListener('click', () => {
+  const slow = speedBtn.getAttribute('aria-pressed') !== 'true';
+  speedBtn.setAttribute('aria-pressed', String(slow));
+  speedBtn.textContent = slow ? 'Real time' : 'Slow motion';
+  animate(state, { rate: slow ? 0.04 : 1, duration: 900, ease: 'inOut(3)' });
+  if (!slow) {
+    // Wind the hands forward to real time again
+    state.lag = (Date.now() - midnight.getTime()) / 1000 + 0.9 - mechTime;
+    state.sync = 0; state.applied = 0;
+    animate(state, { sync: 1, duration: 1200, ease: 'inOut(3)' });
+  }
+});
+const state = { rate: 1, lag: 0, sync: 1, applied: 1 };
+
+/* ------------------------------------------------------------------ */
+/* Camera rig                                                          */
+/* ------------------------------------------------------------------ */
+// shift: how far right of centre the model sits on wide screens (fraction of the width), leaving room for captions
+const cam = { x: 34, y: 14, z: 182, tx: 0, ty: 7, tz: 0, fov: 30, shift: 0.16 };
+let lastOffset = null;
+function updateCamera() {
+  const w = innerWidth, h = innerHeight, aspect = w / h;
+  const k = aspect < 1 ? 1 + (1 - aspect) * 1.35 : 1;    // pull back on portrait screens
+  camera.position.set(cam.tx + (cam.x - cam.tx) * k, cam.ty + (cam.y - cam.ty) * k, cam.tz + (cam.z - cam.tz) * k);
+  camera.lookAt(cam.tx, cam.ty, cam.tz);
+  // Wide screens: model right of the captions. Narrow screens: model above the caption card.
+  const shift = w > 820 ? cam.shift : 0, lift = w > 820 ? 0 : 0.17;
+  const offset = `${w}|${h}|${shift.toFixed(4)}|${cam.fov}`;
+  if (offset !== lastOffset) {
+    lastOffset = offset;
+    camera.fov = cam.fov;
+    if (shift || lift) camera.setViewOffset(w, h, -shift * w, lift * h, w, h); else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Labels                                                              */
+/* ------------------------------------------------------------------ */
+const labelsEl = document.getElementById('labels'), svg = document.getElementById('leaders');
+const SVGNS = 'http://www.w3.org/2000/svg';
+LABELS.forEach((L, i) => {
+  L.el = document.createElement('div');
+  L.el.className = 'label';
+  L.el.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b>${L.text}`;
+  labelsEl.appendChild(L.el);
+  L.line = document.createElementNS(SVGNS, 'line');
+  L.dot = document.createElementNS(SVGNS, 'circle'); L.dot.setAttribute('r', 3);
+  svg.append(L.line, L.dot);
+});
+const _v = new THREE.Vector3();
+function updateLabels() {
+  const w = innerWidth, h = innerHeight;
+  const placed = { L: [], R: [] };
+  const list = LABELS.filter(L => L.state.o > 0.001 && L.target.visible).map(L => {
+    _v.copy(L.anchor); L.target.localToWorld(_v); _v.project(camera);
+    return { L, x: (_v.x * 0.5 + 0.5) * w, y: (-_v.y * 0.5 + 0.5) * h };
+  }).sort((a, b) => a.y - b.y);
+  for (const L of LABELS) {
+    if (!list.find(p => p.L === L)) { L.el.style.opacity = 0; L.line.style.opacity = 0; L.dot.style.opacity = 0; }
+  }
+  if (!list.length) return;
+  // Columns sit just outside the model's projected footprint
+  const ref = PARTS.plate;
+  _v.set(0, 0, 0); ref.localToWorld(_v); _v.project(camera);
+  const cx = (_v.x * 0.5 + 0.5) * w, cy = (-_v.y * 0.5 + 0.5) * h;
+  let rpx = 0;
+  for (const [ax, ay] of [[R, 0], [-R, 0], [0, R], [0, -R]]) {
+    _v.set(ax, ay, 0); ref.localToWorld(_v); _v.project(camera);
+    rpx = Math.max(rpx, Math.abs((_v.x * 0.5 + 0.5) * w - cx));
+  }
+  const gap = 34, leftEdge = cx - rpx - gap, rightEdge = cx + rpx + gap;
+  const captionRight = w > 820 ? 24 + Math.min(380, w - 48) + 16 : 0;
+  const isMobile = w <= 820;
+  for (const p of list) {
+    const { L } = p;
+    const bw = L.el.offsetWidth || 120, bh = L.el.offsetHeight || 20;
+    let side = isMobile ? (p.x < cx ? 'L' : 'R') : L.side;
+    if (side === 'L' && leftEdge - bw < captionRight) side = 'R';
+    let ly = p.y - bh / 2;
+    for (const q of placed[side]) if (Math.abs(ly - q) < bh + 5) ly = q + bh + 5;
+    placed[side].push(ly);
+    const lx = side === 'L'
+      ? Math.max(6, Math.min(p.x - 40 - bw, leftEdge - bw))
+      : Math.min(w - bw - 6, Math.max(p.x + 40, rightEdge));
+    const o = L.state.o;
+    L.el.style.transform = `translate(${lx}px, ${ly + (1 - o) * 8}px)`;
+    L.el.style.opacity = o;
+    const ex = side === 'L' ? lx + bw : lx, ey = ly + bh / 2;
+    const mx = p.x + (ex - p.x) * o, my = p.y + (ey - p.y) * o;
+    L.line.setAttribute('x1', p.x); L.line.setAttribute('y1', p.y); L.line.setAttribute('x2', mx); L.line.setAttribute('y2', my);
+    L.line.style.opacity = o; L.dot.setAttribute('cx', p.x); L.dot.setAttribute('cy', p.y); L.dot.style.opacity = o;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* The teardown timeline (scrubbed by scroll)                          */
+/* ------------------------------------------------------------------ */
+const P = PARTS;
+const ease = 'inOut(3)';
+const snap = cubicBezier(0.7, 0, 0.2, 1);
+const labelsOf = g => LABELS.filter(L => L.group === g).map(L => L.state);
+const moveLabels = LABELS.filter(L => L.group === 'move');
+
+const tl = createTimeline({
+  id: 'Teardown',
+  defaults: { ease, duration: 650 },
+  autoplay: onScroll({
+    target: '#track',
+    enter: 'top top',
+    leave: 'bottom bottom',
+    sync: 0.72,
+  }),
+});
+
+// 01 Front: bezel and crystal, hands, dial
+tl.label('OPEN', 0)
+  .add(cam, { x: 98, y: 46, z: 150, tx: 0, ty: 4, tz: 8, duration: 1300, ease: snap }, 0)
+  .add(P.bezel, { z: 18, rotateX: -6, duration: 700 }, 120)
+  .add(P.secondHand, { z: 6, duration: 520 }, 520)
+  .add(P.minuteHand, { z: 11, duration: 560 }, 580)
+  .add(P.hourHand, { z: 8.5, duration: 560 }, 640)
+  .add(P.dial, { z: 4.2, duration: 650 }, 760)
+  .add(labelsOf('front'), { o: 1, duration: 260, ease: 'out(2)', delay: (t, i) => i * 60 }, 1150)
+  .add(labelsOf('front'), { o: 0, duration: 200, ease: 'in(2)' }, 1800)
+  // Front parts leave the stage the way animejs.com clears its casing: out to the corners and down to zero
+  .add(P.bezel, { x: -34, y: 30, scale: 0, duration: 520, ease: 'in(3)' }, 1950)
+  .add([P.hourHand, P.minuteHand, P.secondHand], { x: 30, y: 26, rotateZ: 90, scale: 0, duration: 480, ease: 'in(3)', delay: (t, i) => i * 50 }, 2000)
+  .add(P.dial, { x: 26, y: -30, scale: 0, duration: 520, ease: 'in(3)' }, 2080);
+
+// 02 Case: turn over, open the back, pull the crown, drop the movement out
+tl.label('TURN', 2300)
+  .add(root, { rotateY: 180, duration: 1000, ease: snap }, 2300)
+  .add(cam, { x: -66, y: 30, z: 168, tx: 0, ty: 2, tz: 0, duration: 1000, ease: snap }, 2300)
+  .add(P.hinge, { rotateX: -118, duration: 750 }, 3100)
+  .add(labelsOf('case'), { o: 1, duration: 260, ease: 'out(2)' }, 3500)
+  .add(P.crown, { y: 9, duration: 450 }, 3500)
+  .add(movementMount, { z: -16, duration: 650 }, 3850)
+  .add(labelsOf('case'), { o: 0, duration: 200 }, 4150)
+  .add(P.crown, { y: 30, x: -8, scale: 0, duration: 450, ease: 'in(3)' }, 4250)
+  .add([P.band, P.pendant, P.hinge], { scale: 0, duration: 520, ease: 'in(3)', delay: (t, i) => i * 70 }, 4320)
+  .add(P.band, { y: -22, duration: 520, ease: 'in(3)' }, 4320)
+  .add(P.pendant, { y: 26, duration: 520, ease: 'in(3)' }, 4390)
+  .add(P.hinge, { z: -10, y: -40, duration: 520, ease: 'in(3)' }, 4460);
+
+// 03 Lay the movement flat, bridges up, crown to the back
+tl.label('FLAT', 4700)
+  .add(movementMount, { z: 0, rotateX: 90, rotateZ: 28, duration: 1000, ease: snap }, 4700)
+  .add(cam, { x: 0, y: 84, z: 150, tx: 0, ty: 6, tz: 0, duration: 1000, ease: snap }, 4700);
+
+// 04 Exploded view in service order
+const EXPLODE = [
+  // [parts, lift (mm along the movement axis), extra props]
+  [['scrCock'], 11.25, { rotateZ: -900 }],
+  [['cock'], 42.5], [['balance'], 27.5],
+  [['scrPB1', 'scrPB2'], 10.0, { rotateZ: -900 }],
+  [['palletBridge'], 21.25], [['pallet'], 15.0],
+  [['scrClick'], 10.0, { rotateZ: -900 }], [['click'], 37.5],
+  [['scrRatchet'], 12.5, { rotateZ: -900 }], [['ratchet'], 41.25],
+  [['scrCrown'], 11.25, { rotateZ: 900 }], [['crownWheel'], 38.75],         // left-hand thread
+  [['scrBB1', 'scrBB2', 'scrBB3'], 10.0, { rotateZ: -900 }], [['barrelBridge'], 33.75],
+  [['scrTB1', 'scrTB2'], 10.0, { rotateZ: -900 }], [['trainBridge'], 28.75],
+  [['escape'], 11.88], [['fourth'], 15.0], [['third'], 18.75], [['center'], 23.12], [['barrel'], 8.75],
+  [['keyless'], -20.0], [['cannon'], -27.5], [['minuteWheel'], -26.25], [['hourWheel'], -31.25],
+];
+// A screw backs out, then rides up ahead of the part it held
+const screwRide = { scrCock: 42.5, scrPB1: 21.25, scrPB2: 21.25, scrClick: 37.5, scrRatchet: 41.25, scrCrown: 38.75, scrBB1: 33.75, scrBB2: 33.75, scrBB3: 33.75, scrTB1: 28.75, scrTB2: 28.75 };
+let t = 5750;
+tl.label('EXPLODE', t);
+for (const [names, lift, extra = {}] of EXPLODE) {
+  const targets = names.map(nm => P[nm]);
+  const isScrew = names[0].startsWith('scr');
+  if (isScrew) {
+    tl.add(targets, {
+      z: [{ to: lift, duration: 480, ease: 'out(3)' }, { to: screwRide[names[0]] + 7, duration: 720, ease }],
+      rotateZ: { to: extra.rotateZ, duration: 480, ease: 'out(3)' },
+      delay: (tt, i) => i * 70,
+    }, t);
+  } else {
+    tl.add(targets, { z: lift, duration: 700, delay: (tt, i) => i * 70 }, t);
+  }
+  t += isScrew ? 260 : 210;
+}
+tl.add(cam, { y: 98, z: 200, ty: 15, duration: 1800, ease }, 5750);
+
+tl.label('LABELS', t + 250)
+  .add(moveLabels.map(L => L.state), { o: 1, duration: 300, ease: 'out(2)', delay: (tt, i) => i * 45 }, t + 250)
+  .add(movementMount, { rotateZ: 52, duration: 2200, ease: 'inOut(2)' }, t + 250)
+  // Fan the crowded centre of the stack outwards so every wheel can be read
+  .add(['balance', 'pallet', 'escape', 'fourth', 'third', 'center', 'barrel', 'ratchet', 'crownWheel', 'scrRatchet', 'scrCrown'].map(k => P[k]), {
+    x: tg => tg.position.x * 1.45,
+    y: tg => tg.position.y * 1.45,
+    duration: 1100, ease, delay: (tt, i) => i * 40,
+  }, t);
+tl.label('END', t + 2600);
+tl.add({ end: 0 }, { end: 1, duration: 300 }, t + 2600);
+
+// Chapter captions: one at a time, switched by where the timeline playhead is
+const chapters = [...document.querySelectorAll('.chapter')].map(el => ({
+  el, at: el.dataset.at === '0' ? -1 : tl.labels[el.dataset.at] + (el.dataset.at === 'OPEN' ? 200 : 0),
+}));
+let activeChapter = null;
+function updateChapters() {
+  const time = tl.currentTime;
+  let next = chapters[0];
+  for (const c of chapters) if (time >= c.at) next = c;
+  if (next === activeChapter) return;
+  const prev = activeChapter;
+  activeChapter = next;
+  if (prev) animate(prev.el, { opacity: 0, y: -14, duration: 220, ease: 'in(2)', onComplete: () => { if (activeChapter !== prev) prev.el.style.visibility = 'hidden'; } });
+  next.el.style.visibility = 'visible';
+  animate(next.el, { opacity: [0, 1], y: [18, 0], duration: 520, delay: prev ? 120 : 0, ease: 'out(3)' });
+}
+
+/* ------------------------------------------------------------------ */
+/* Intro + main loop                                                   */
+/* ------------------------------------------------------------------ */
+const bar = document.getElementById('bar');
+function frame(now) {
+  engine.update();
+  if (state.applied < 1) { mechTime += state.lag * (state.sync - state.applied); state.applied = state.sync; }
+  rate = state.rate;
+  tickMovement(now);
+  updateCamera();
+  updateLabels();
+  updateChapters();
+  updateHud();
+  bar.style.width = `${(tl.progress * 100).toFixed(2)}%`;
+  render();
+  requestAnimationFrame(frame);
+}
+
+document.fonts.ready.then(() => {
+  intro.scale.setScalar(0.001);
+  animate(intro, { scale: [0.6, 1], rotateY: [-160, 0], rotateX: [25, 0], duration: 2200, ease: 'out(4)' });
+  document.getElementById('loading').classList.add('gone');
+  requestAnimationFrame(frame);
+});
+window.__watch = { tl, PARTS, cam, LABELS };
+</script>
+</body>
+</html>
