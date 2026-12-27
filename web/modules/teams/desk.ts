@@ -35,6 +35,8 @@ export interface DeskTeam {
   projectState: ProjectState;
   project: Project | null;
   submission: Submission | null;
+  /** The name of the mentor who looks after this team, if one does. */
+  mentor: string | null;
   help: HelpRequest[];
   members: DeskMember[];
 }

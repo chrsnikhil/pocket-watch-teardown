@@ -2,7 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { serverClient } from "@/lib/supabase/server";
 import { EVENT } from "@/modules/event/config";
-import type { HelpItem } from "@/modules/mentoring/help";
+import type { MentorDesk } from "@/modules/mentoring/help";
 import type { AdminDesk } from "./attendance";
 import { adminsOnly, readMe } from "./me";
 
@@ -15,12 +15,13 @@ export async function readAdminDesk(): Promise<AdminDesk> {
   return data as unknown as AdminDesk;
 }
 
-export async function readQueue(): Promise<{ first: HelpItem[]; readAt: number }> {
+/** Null for a judge, who has no questions to answer. */
+export async function readMentorDesk(): Promise<MentorDesk | null> {
   const { data, error } = await (await serverClient()).rpc("mentor_desk");
   if (error?.code === "42501") redirect("/sign-in");
-  if (error?.message.includes("not_allowed")) return { first: [], readAt: Date.now() }; // a judge has no questions to answer
+  if (error?.message.includes("not_allowed")) return null;
   if (error) throw new Error(`Could not read the questions: ${error.message}`);
-  return { first: data as unknown as HelpItem[], readAt: Date.now() };
+  return data as unknown as MentorDesk;
 }
 
 export async function readEventDesk() {

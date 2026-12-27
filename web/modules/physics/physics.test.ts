@@ -47,6 +47,18 @@ describe("escapement", () => {
     expect(esc.running).toBe(true);
     expect(Math.abs(deg(esc.amplitude) - 270)).toBeLessThan(4);
   });
+  it("starts at every moment somebody may wind it, whichever way it was still swinging", () => {
+    for (let wait = 0; wait < 1; wait += 0.02) {
+      const esc = createEscapement();
+      esc.wind = 0;
+      while (esc.running) esc.step(DT);
+      for (let t = 0; t < wait; t += DT) esc.step(DT);
+      esc.wind = 1;
+      esc.kick(11);
+      for (let t = 0; t < 2; t += DT) esc.step(DT);
+      expect(esc.running, `${wait} s after it stopped`).toBe(true);
+    }
+  });
 });
 
 describe("gear train", () => {

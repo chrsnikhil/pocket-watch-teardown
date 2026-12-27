@@ -2,15 +2,32 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Refused } from "@/lib/refused";
+import { browserClient } from "@/lib/supabase/browser";
 import { codeFrom, isCode, showCode, teamId } from "@/modules/teams/code";
 import { Password } from "@/modules/ui/Password";
 import { useTask } from "@/modules/ui/useTask";
+import { AlreadyIn } from "./AlreadyIn";
 import { addressOf, type FoundTeam, openTeam, signIn, takePlace } from "./enter";
 import { lastTeam } from "./lastTeam";
 import styles from "./SignIn.module.css";
 
 /** Team code, then your name, then your password. The first time, the password is one you choose. */
 export function SignIn() {
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    browserClient()
+      .auth.getSession()
+      .then(({ data }) => setSignedIn(!!data.session));
+  }, []);
+  return (
+    <>
+      {signedIn && <AlreadyIn to="/me" go="Open my team page" />}
+      <FindTeam />
+    </>
+  );
+}
+
+function FindTeam() {
   const [team, setTeam] = useState<(FoundTeam & { code: string }) | null>(null);
   const [who, setWho] = useState<string | null>(null);
   const { busy, problem, run } = useTask();

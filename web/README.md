@@ -15,18 +15,17 @@ The public site holds no page, link or code of the organisers' site. `e2e/confid
 
 ```bash
 pnpm install
-pnpm dev                                 # the public site
-pnpm dev:desk                            # the organisers' site
-pnpm format                              # tidies the layout of every file
-pnpm check                               # layout, types, lint, unit and database tests, both builds
-pnpm build && pnpm build:desk && pnpm e2e   # browser tests, on a desktop and a 360 px phone
+pnpm preview    # both sites with made-up people and a database of their own
+pnpm e2e        # browser tests on that preview, on a desktop and a 360 px phone
+pnpm format     # tidies the layout of every file
+pnpm check      # layout, types, lint, unit and database tests, both builds
+pnpm dev        # the public site, with the real database
+pnpm dev:desk   # the organisers' site, with the real database
 ```
 
-The database tests run the real migrations on an embedded Postgres, so they need neither Docker nor an account.
+**`pnpm preview` is the safe way to try things.** It opens the public site at http://127.0.0.1:3310 and the organisers' site at http://localhost:3311. Both sign-in pages then offer made-up people. The database runs inside the same program, from the real migrations, and is gone when you stop it with Ctrl+C. It needs neither Docker nor an account. `pnpm preview --as-built` skips building.
 
-**Both sites on your computer use the same database as the sites online.** What you change here, everybody sees.
-
-Browser tests that sign in need made-up accounts, which were removed before launch, so they are skipped. To run them again, make a second free Supabase project, apply the migrations to it, and point `.env.local` there.
+**`pnpm dev` and `pnpm start` use the same database as the sites online.** What you change there, everybody sees.
 
 ## Where things are
 
@@ -41,12 +40,13 @@ Browser tests that sign in need made-up accounts, which were removed before laun
 | `modules/teams`       | The team page, team codes, and reading the registration sheet                                                  |
 | `modules/checkin`     | Winding the watch                                                                                              |
 | `modules/submissions` | The project form, its files, and handing in                                                                    |
-| `modules/mentoring`   | Asking for help, and the mentors' list                                                                         |
+| `modules/mentoring`   | Questions to mentors and their conversations, the waiting dial, the chime                                      |
 | `modules/admin`       | The organisers' site: teams, projects, adding teams, event                                                     |
 | `modules/ui`          | Shared pieces, and the high-contrast theme in `theme.ts`                                                       |
 | `lib/supabase`        | The database clients. `types.ts` describes the live tables.                                                    |
 | `supabase/migrations` | Tables, rules and permissions                                                                                  |
 | `supabase/tests`      | Who can read and change what, tested for every role                                                            |
+| `supabase/local`      | The database of `pnpm preview`, and its made-up people. Never part of either site.                             |
 
 The browser reads and writes the database directly. What a person may do is decided by the database's own rules, not by the pages, so hiding a button is never the protection.
 
@@ -60,13 +60,13 @@ It is public. Never commit student data, a response sheet, a team code or a key.
 
 ## Settings
 
-| Name                                   | Where                  | What                                                                                       |
-| -------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`             | both sites             | The database's address                                                                     |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | both sites             | Its public key                                                                             |
-| `SITE`                                 | organisers' site only  | `desk`. Without it, the public site is built.                                              |
-| `NEXT_PUBLIC_SITE_URL`                 | organisers' site       | The public site's address, used in the messages that carry team codes                      |
-| `DEMO_PASSWORD`, `DEMO_CODE`           | **your computer only** | Turn on "Preview on this computer" on both sign-in pages. The sites ignore them on Vercel. |
+| Name                                   | Where                   | What                                                                            |
+| -------------------------------------- | ----------------------- | ------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | both sites              | The database's address                                                          |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | both sites              | Its public key                                                                  |
+| `SITE`                                 | organisers' site only   | `desk`. Without it, the public site is built.                                   |
+| `NEXT_PUBLIC_SITE_URL`                 | organisers' site        | The public site's address, used in the messages that carry team codes           |
+| `DEMO_PASSWORD`, `DEMO_CODE`           | **`pnpm preview` only** | Set by the preview itself. They work only with a database on the same computer. |
 
 After changing the tables, add a new file in `supabase/migrations`, apply it, and generate `lib/supabase/types.ts` again. The database runs in the Supabase project `web-works`.
 
@@ -74,9 +74,9 @@ After changing the tables, add a new file in `supabase/migrations`, apply it, an
 
 **Students** open the public site with their team's code, choose their own name, and set their own password the first time. The code belongs to the team, the password to the person, so attendance stays personal. No email is needed.
 
-**Organisers** are invited from the Event page of their site. The invitation is a link that works once, for seven days. Mentors see only the Help page.
+**Organisers** are invited from the Event page of their site. The invitation is a link that works once, for seven days. Opened again later, it leads to the desk or to the sign-in page. Mentors see only the Help page.
 
-**Forgot a password?** Open the team, then **Forgot password, or wrong person**. The student uses the team code again. For an organiser, make a new invitation with the same email.
+**Forgot a password?** Open the team, then **Forgot password, or wrong person**. The student uses the team code again. For an organiser, make a new invitation with the same email. To change your own, use **Change my password** on the Event page. A new password signs out that person's other devices.
 
 ## Put it online
 
@@ -110,4 +110,6 @@ The code is public, so anyone can learn that an organisers' site exists. Its add
 - A team that needs longer: Projects, open the team, **Give this team more time**.
 - A team that cannot upload: Projects, open the team, **Fill in or hand in for this team**.
 - A team code that reached the wrong people: open the team, **Replace the code**.
+- Mentors keep the Help page open with **Chime when a team asks** switched on. A question older than 30 minutes turns red on the dial.
+- A mentor who has to leave: they use **Give it back** on their questions. If they are already gone, an admin uses **Take it away** on the Help page, or removes them on the Event page, which frees all their questions and teams.
 - Keep a copy each evening with **Download attendance** and **Download projects**.

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { checkInState } from "@/modules/event/clock";
 import { DAYS, EVENT } from "@/modules/event/config";
 import { textProblem } from "@/modules/submissions/project";
-import { type Database, openDatabase } from "./harness";
+import { type Database, openDatabase } from "../local/database";
 
 const ASHA = "asha@licet.ac.in";
 const KABIR = "kabir@licet.ac.in";
@@ -87,6 +87,8 @@ describe("who can read what", () => {
       "team_contacts",
       "check_ins",
       "help_requests",
+      "help_messages",
+      "team_mentors",
       "staff_roles",
       "audit_log",
       "projects",
@@ -227,7 +229,13 @@ describe("winding the watch", () => {
       { body: "CORS error still", status: "open" },
     ]);
     await windIn(ASHA, 1, "Fixed it", "on_track");
-    expect((await db.as(MENTOR, "select status from help_requests"))[0].status).toBe("closed");
+    const now = async () =>
+      (await db.as(MENTOR, "select status, closed_by, waiting_since from help_requests"))[0];
+    expect(await now()).toMatchObject({ status: "closed", closed_by: "team" });
+    const later = new Date("2026-12-29T18:00:00+05:30");
+    await db.setClock(later);
+    await windIn(ASHA, 1, "Broken again", "stuck");
+    expect(await now()).toEqual({ status: "open", closed_by: null, waiting_since: later });
   });
 });
 
@@ -499,6 +507,20 @@ describe("accounts", () => {
     });
     expect((await db.as(ASHA, "select who_am_i() as me"))[0].me).toMatchObject({ roles: [] });
   });
+  it("for organisers show whose invitation it is before a password is chosen", async () => {
+    const open = async (code: string) =>
+      (await db.as("visitor", "select open_invite($1) as i", [code]))[0].i;
+    const code = await invite("ravi@licet.ac.in");
+    const ravi = { email: "ravi@licet.ac.in", name: "Ravi", roles: ["mentor"] };
+    expect(await open(code.toLowerCase())).toEqual({ ...ravi, known: false });
+    expect(await open(code)).toEqual({ ...ravi, known: false }); // looking does not use it up
+    await accept(code);
+    await expect(open(code)).rejects.toThrow(/bad_code/);
+    const next = await invite("ravi@licet.ac.in");
+    expect(await open(next)).toEqual({ ...ravi, known: true });
+    await db.owner("update private.staff_invites set created_at = now() - interval '8 days'");
+    await expect(open(next)).rejects.toThrow(/bad_code/);
+  });
   it("for organisers get a new password, and lose old sessions, with a second invitation", async () => {
     await accept(await invite("ravi@licet.ac.in"));
     await db.owner(
@@ -742,61 +764,185 @@ describe("the problem", () => {
 
 describe("help from mentors", () => {
   const RAVI = "ravi@licet.ac.in";
+  interface Desk {
+    questions: {
+      id: string;
+      team: string;
+      status: string;
+      body: string;
+      mine: boolean;
+      mentor: string | null;
+      closedBy: string | null;
+      messages: { mentor: boolean; by: string; body: string }[];
+    }[];
+    teams: { name: string; phone: string | null; asked: boolean; mentor: string | null }[];
+    briefs: Record<string, string>;
+  }
+  const desk = async (who: string) => (await db.as(who, "select mentor_desk() as d"))[0].d as Desk;
+  const phoneOf = async (who: string, team: string) =>
+    (await desk(who)).teams.find((t) => t.name === team)?.phone ?? null;
   const ask = (who: string, body = "Our login page shows a CORS error") =>
     db.as(who, "select ask_for_help($1)", [body]);
-  type Item = {
-    id: string;
-    status: string;
-    body: string;
-    mine: boolean;
-    phone: string | null;
-    answer: string;
-    team: { name: string };
+  const claim = (who: string, id: string) => db.as(who, "select claim_help($1)", [id]);
+  const say = (who: string, id: string, body: string) =>
+    db.as(who, "select say_in_help($1, $2)", [id, body]);
+  const finish = (who: string, id: string, body = "") =>
+    db.as(who, "select finish_help($1, $2)", [id, body]);
+  const askAgain = (who: string, id: string, body = "It still fails") =>
+    db.as(who, "select ask_again($1, $2)", [id, body]);
+  const lookAfter = async (who: string, team: string, on = true) =>
+    db.as(who, "select look_after($1, $2)", [await teamId(team), on]);
+  /** One question from Meena's team, taken by the mentor. */
+  const taken = async () => {
+    await ask(MEENA);
+    const [{ id }] = (await desk(MENTOR)).questions;
+    await claim(MENTOR, id);
+    return id;
   };
-  const desk = async (who: string) =>
-    (await db.as(who, "select mentor_desk() as d"))[0].d as Item[];
-  it("arrives oldest first, and one mentor takes each request", async () => {
-    await db.staff(RAVI, "mentor");
+  beforeEach(() => db.staff(RAVI, "mentor"));
+
+  it("arrives oldest first, and one mentor takes each question", async () => {
     await ask(MEENA);
     await db.setClock("2026-12-29T13:00:00+05:30");
     await windIn(ASHA, 1, "Stuck on CSS", "stuck");
-    const [first, second] = await desk(MENTOR);
-    expect([first.team.name, second.body]).toEqual(["Loop Hole", "Stuck on CSS"]);
-    await db.as(MENTOR, "select claim_help($1)", [first.id]);
-    await expect(db.as(RAVI, "select claim_help($1)", [first.id])).rejects.toThrow(/already_taken/);
-    await expect(db.as(RAVI, "select answer_help($1, 'x')", [first.id])).rejects.toThrow(
-      /not_allowed/,
-    );
-    await db.as(MENTOR, "select answer_help($1, 'Add the header on your API')", [first.id]);
-    expect((await desk(MENTOR)).map((i) => i.status)).toEqual(["open", "closed"]);
-    expect(
-      (await db.as(MEENA, "select status, answer, claimed_name from help_requests"))[0],
-    ).toEqual({ status: "closed", answer: "Add the header on your API", claimed_name: "Mentor" });
-  });
-  it("shows a phone number only to the mentor who took the request", async () => {
-    await db.staff(RAVI, "mentor");
-    await ask(MEENA);
-    const [{ id, phone }] = await desk(MENTOR);
-    expect(phone).toBeNull();
-    await db.as(MENTOR, "select claim_help($1)", [id]);
-    expect([(await desk(MENTOR))[0].phone, (await desk(RAVI))[0].phone]).toEqual([
-      "9000000002",
-      null,
+    const { questions, teams } = await desk(MENTOR);
+    expect(questions.map((q) => q.body)).toEqual([
+      "Our login page shows a CORS error",
+      "Stuck on CSS",
     ]);
+    expect(teams.map((t) => t.name)).toEqual(["Null Pointers", "Loop Hole"]);
+    await claim(MENTOR, questions[0].id);
+    await expect(claim(RAVI, questions[0].id)).rejects.toThrow(/already_taken/);
+    expect((await desk(RAVI)).questions[0]).toMatchObject({
+      status: "claimed",
+      mentor: "Mentor",
+      mine: false,
+    });
+  });
+  it("goes back and forth until the mentor finishes it", async () => {
+    const id = await taken();
+    await say(MENTOR, id, " What does the console say? ");
+    await say(MEENA, id, "Blocked by CORS policy");
+    await expect(say(MENTOR, id, "   ")).rejects.toThrow(/bad_input/);
+    await expect(say(MENTOR, id, "x".repeat(1001))).rejects.toThrow(/bad_input/);
+    await finish(MENTOR, id, "Add the header on your API");
+    const [question] = (await desk(MENTOR)).questions;
+    expect(question).toMatchObject({ status: "closed", closedBy: "mentor", mentor: "Mentor" });
+    expect(question.messages.map((m) => [m.mentor, m.by, m.body])).toEqual([
+      [true, "Mentor", "What does the console say?"],
+      [false, "Meena", "Blocked by CORS policy"],
+      [true, "Mentor", "Add the header on your API"],
+    ]);
+    for (const who of [MENTOR, MEENA])
+      await expect(say(who, id, "One more thing")).rejects.toThrow(/finished/);
+  });
+  it("is written in only by its team, the mentor who took it, and admins", async () => {
+    const id = await taken();
+    for (const who of [RAVI, ASHA, STRANGER]) {
+      await expect(say(who, id, "Hello"), who).rejects.toThrow(/not_allowed/);
+      await expect(finish(who, id, "Hello"), who).rejects.toThrow(/not_allowed/);
+    }
+    await expect(finish(MEENA, id)).rejects.toThrow(/not_allowed/); // a student says "solved" with close_help
+    await say(ADMIN, id, "I can call you both");
+    expect(await count(MEENA, "help_messages")).toBe(1);
+    for (const who of [ASHA, STRANGER]) expect(await count(who, "help_messages"), who).toBe(0);
+    for (const who of [MEENA, MENTOR])
+      await expect(
+        db.as(
+          who,
+          "insert into help_messages (request_id, from_mentor, by_name, body) values ($1, true, 'Mentor', 'x')",
+          [id],
+        ),
+        who,
+      ).rejects.toThrow(/permission denied/);
+  });
+  it("goes back in the list when the team is still stuck, with all that was said", async () => {
+    const id = await taken();
+    await expect(askAgain(MEENA, id)).rejects.toThrow(/not_allowed/); // it is not finished yet
+    await finish(MENTOR, id, "Try a proxy");
+    await expect(askAgain(ASHA, id)).rejects.toThrow(/not_allowed/);
+    await db.setClock("2026-12-29T15:00:00+05:30");
+    await ask(ASHA);
+    await db.setClock("2026-12-29T16:00:00+05:30");
+    await askAgain(MEENA, id);
+    const { questions } = await desk(RAVI);
+    expect(questions.map((q) => [q.status, q.messages.length])).toEqual([
+      ["open", 0],
+      ["open", 2], // asked first, but its wait starts again
+    ]);
+    await claim(RAVI, id);
+    expect((await desk(RAVI)).questions[1]).toMatchObject({ mine: true, mentor: "Ravi" });
+  });
+  it("can be given back by the mentor who took it, or taken away by an admin", async () => {
+    const id = await taken();
     await expect(db.as(RAVI, "select release_help($1)", [id])).rejects.toThrow(/not_allowed/);
     await db.as(MENTOR, "select release_help($1)", [id]);
-    expect((await desk(MENTOR))[0]).toMatchObject({ status: "open", phone: null });
+    expect((await desk(MENTOR)).questions[0]).toMatchObject({ status: "open", mentor: null });
+    await claim(RAVI, id);
+    await db.as(ADMIN, "select release_help($1)", [id]);
+    expect((await desk(MENTOR)).questions[0].status).toBe("open");
+  });
+  it("shows a phone number only while helping, or to the mentor who looks after the team", async () => {
+    const id = await taken();
+    expect(await phoneOf(MENTOR, "Loop Hole")).toBe("9000000002");
+    expect(await phoneOf(RAVI, "Loop Hole")).toBeNull();
+    await finish(MENTOR, id);
+    expect(await phoneOf(MENTOR, "Loop Hole")).toBeNull();
+    await lookAfter(RAVI, MEENA);
+    expect(await phoneOf(RAVI, "Loop Hole")).toBe("9000000002");
+    expect(await phoneOf(MENTOR, "Loop Hole")).toBeNull();
+  });
+  it("lists teams that asked for a mentor, and gives each to one", async () => {
+    expect((await desk(MENTOR)).teams).toMatchObject([
+      { name: "Null Pointers", asked: true, mentor: null },
+    ]);
+    await lookAfter(MENTOR, ASHA);
+    await expect(lookAfter(RAVI, ASHA)).rejects.toThrow(/already_taken/);
+    await expect(lookAfter(RAVI, ASHA, false)).rejects.toThrow(/not_allowed/);
+    await expect(lookAfter(ASHA, ASHA)).rejects.toThrow(/not_allowed/);
+    expect((await desk(RAVI)).teams[0]).toMatchObject({ mentor: "Mentor", phone: null });
+    expect(await db.as(ASHA, "select name from team_mentors")).toEqual([{ name: "Mentor" }]);
+    expect(await db.as(MEENA, "select name from team_mentors")).toEqual([]);
+    await lookAfter(ADMIN, ASHA, false);
+    await lookAfter(RAVI, ASHA);
+    expect((await desk(RAVI)).teams[0].mentor).toBe("Ravi");
+  });
+  it("never tells students a mentor's email address", async () => {
+    await taken();
+    await lookAfter(MENTOR, MEENA);
+    for (const sql of ["select claimed_by from help_requests", "select email from team_mentors"])
+      await expect(db.as(MEENA, sql), sql).rejects.toThrow(/permission denied/);
+    const mine = JSON.stringify(await db.as(MEENA, "select my_desk() as d"));
+    expect(mine).toContain('"mentor":"Mentor"');
+    expect(mine).not.toContain(MENTOR);
+  });
+  it("leaves no team waiting when a mentor is removed", async () => {
+    await taken();
+    await lookAfter(MENTOR, ASHA);
+    await db.as(ADMIN, "delete from staff_roles where email = $1", [MENTOR]);
+    const { questions, teams } = await desk(RAVI);
+    expect(questions[0]).toMatchObject({ status: "open", mentor: null });
+    expect(teams[0]).toMatchObject({ name: "Null Pointers", mentor: null });
+    await expect(desk(MENTOR)).rejects.toThrow(/not_allowed/);
   });
   it("is asked by students, closed by their team, and limited to three at a time", async () => {
     await expect(ask(ASHA, "help")).rejects.toThrow(/bad_input/);
     for (let i = 0; i < 3; i++) await ask(ASHA);
     await expect(ask(KABIR)).rejects.toThrow(/too_many/);
-    const [{ id }] = await db.as(ASHA, "select id from help_requests limit 1");
+    const id = (await db.as(ASHA, "select id from help_requests limit 1"))[0].id as string;
     await expect(db.as(MEENA, "select close_help($1)", [id])).rejects.toThrow(/bad_input/);
     await db.as(KABIR, "select close_help($1)", [id]);
     await ask(KABIR);
+    await expect(askAgain(KABIR, id)).rejects.toThrow(/too_many/);
     for (const who of [ASHA, STRANGER])
       await expect(db.as(who, "select mentor_desk()")).rejects.toThrow(/not_allowed/);
+    await expect(ask(STRANGER)).rejects.toThrow(/not_in_team/);
+  });
+  it("gives mentors the problem each track was given", async () => {
+    await db.owner("update track_briefs set body = '' where track <> 'Student Innovation'");
+    expect((await desk(MENTOR)).briefs).toEqual({
+      "Student Innovation": "Solve Student Innovation",
+    });
   });
 });
 
@@ -903,5 +1049,7 @@ it("every public table has row-level security, and every privileged function pin
     await db.owner(
       "select proname from pg_proc p where pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute') order by 1",
     ),
-  ).toEqual(["accept_invite", "join_team", "open_team"].map((proname) => ({ proname })));
+  ).toEqual(
+    ["accept_invite", "join_team", "open_invite", "open_team"].map((proname) => ({ proname })),
+  );
 });

@@ -19,6 +19,8 @@ function result<T>({ data, error }: { data: T; error: PostgrestError | null }): 
   throw error.code in REFUSALS ? new Refused(REFUSALS[error.code]) : new Error(error.message);
 }
 
+/** A change in any of these is a reason to call loadDesk again. */
+export const TEAM_TABLES = ["check_ins", "team_members", "teams", "projects", "submissions"];
 export const loadDesk = async () =>
   result(await browserClient().rpc("admin_desk").abortSignal(patience())) as unknown as AdminDesk;
 

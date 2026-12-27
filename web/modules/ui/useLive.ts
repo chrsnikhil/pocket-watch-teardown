@@ -3,36 +3,48 @@ import { browserClient } from "@/lib/supabase/browser";
 
 const GATHER = 600;
 const EVERY = 60_000;
-const TEAMS = ["check_ins", "team_members", "teams", "projects", "submissions"];
 
-/** Reloads when one of these tables changes, gathering bursts into one reload. A slow timer covers a dropped line. */
-export function useLive(reload: () => Promise<void>, tables: readonly string[] = TEAMS): boolean {
+/**
+ * Reads again when one of these tables changes, gathering bursts into one reading. A slow timer covers a dropped line. It
+ * rests while the page is out of sight, unless `always` is set. Without tables, it does nothing.
+ */
+export function useLive(
+  reload: () => unknown,
+  tables: readonly string[],
+  { always = false } = {},
+): boolean {
   const [live, setLive] = useState(false);
   const names = tables.join(" "); // text, so that a list written in place does not start it again
   useEffect(() => {
+    if (!names) return;
     const client = browserClient();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const soon = () => {
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        reload().catch((e: unknown) => console.warn("Could not refresh this page", e));
-      }, GATHER);
+    const read = async () => {
+      timer = undefined;
+      try {
+        await reload();
+      } catch (e) {
+        console.warn("Could not refresh this page", e);
+      }
     };
-    const channel = client.channel(`desk ${names}`);
+    const soon = () => {
+      timer ??= setTimeout(read, GATHER);
+    };
+    const channel = client.channel(`live ${names}`);
     for (const table of names.split(" "))
       channel.on("postgres_changes", { event: "*", schema: "public", table }, soon);
     channel.subscribe((status) => {
       setLive(status === "SUBSCRIBED");
-      if (status === "SUBSCRIBED") soon();
-    }); // catches anything missed while connecting
+      if (status === "SUBSCRIBED") soon(); // catches anything missed while connecting
+    });
     const each = setInterval(() => {
-      if (!document.hidden) soon();
+      if (always || !document.hidden) soon();
     }, EVERY);
     return () => {
       clearTimeout(timer);
       clearInterval(each);
       client.removeChannel(channel);
     };
-  }, [reload, names]);
+  }, [reload, names, always]);
   return live;
 }

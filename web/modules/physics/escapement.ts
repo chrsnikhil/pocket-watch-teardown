@@ -47,7 +47,7 @@ export function createEscapement({ wind = 1 }: { wind?: number } = {}): Escapeme
       return swing() > UNLOCK;
     },
     kick(push: number) {
-      omega += push;
+      omega += omega < 0 ? -push : push; // along the swing it still has, which a push the other way could cancel
     },
     step(dt: number) {
       const before = theta;

@@ -118,7 +118,12 @@ Push times from GitHub's `/repos/{owner}/{repo}/activity`, never commit dates, d
 - An admin can give one team more time, with a reason, or fill in and hand in for a team.
 
 ### 6.6 Mentors, judging, results
-- Mentors' page: open questions, longest wait first. Taking one hides it from other mentors and shows the team's phone number to that mentor only. The answer appears on the team's page. "Stuck" in a check-in arrives in the same list.
+- Mentors' page: open questions, longest wait first. Taking one marks it as that mentor's and shows the team's phone number to that mentor only. "Stuck" in a check-in arrives in the same list.
+- A question is a conversation. Both sides write until the mentor finishes it or the team says it is solved. A team that is still stuck asks again: the question returns to the list with everything said so far, and its wait starts afresh.
+- The waiting dial shows an hour of waiting as the scale of a watch. Each waiting question is a jewel with its team's number, and turns red after 30 minutes.
+- The chime, off until a mentor switches it on, strikes once for each waiting question, as a minute repeater strikes the hours. A lower note means a team wrote back. The sound is calculated from the shapes of a steel wire clamped at one end; no recording is used.
+- Teams that asked for a mentor in the form are listed until one looks after them. That mentor sees their phone number at any time.
+- Removing a mentor puts their questions back in the list and frees their teams.
 - Mentors see nothing else of the organisers' site.
 - Not built yet: judging, results and certificates. Scoring is working product 30, idea 25, code and steady progress 20, design 15, presentation 10.
 
@@ -146,12 +151,13 @@ Named after the paint that makes a watch glow. Pure black, a green glow, and at 
 |---|---|
 | `staff_roles` | Changed only by admins; an admin cannot remove themselves, so one always remains |
 | `teams`, `team_members` | 2 to 4 members, one team per student |
-| `team_contacts` | Phone numbers and team codes. Read by admins; a team gets its own code, and a mentor the phone number of a team they are helping |
+| `team_contacts` | Phone numbers and team codes. Read by admins; a team gets its own code, and a mentor the phone number of a team they are helping or look after |
 | `private.staff_invites` | Fingerprints of invitation codes. No browser can read them |
 | `event_settings`, `track_briefs` | Changed only by admins; a team sees its own problem, only after the start |
 | `check_ins` | One per member and day |
 | `projects`, `submissions` | Written only by the team or an admin, never after that team's deadline |
-| `help_requests` | Read by that team, mentors and admins |
+| `help_requests`, `help_messages` | Read by that team, mentors and admins. Written only through functions, by the team and the mentor who took the question. A team sees the mentor's name, never the email |
+| `team_mentors` | One mentor a team. Read by mentors and admins; the team sees the name |
 | `announcements` | Written by admins |
 | `audit_log` | Append only |
 
@@ -164,7 +170,8 @@ Personal data is kept to what the form already collects. Suggested retention: de
 | Event and tracks pages | Yes | Yes | Yes | Yes |
 | Check in | No | Themselves | No | Can excuse |
 | Project | No | Own team | Links only | See, edit, hand in for a team, give more time |
-| Help requests | No | Ask | Answer | Yes |
+| Help requests | No | Ask, reply, ask again | Take, reply, finish | Yes |
+| Look after a team | No | No | Yes | Yes, and can free any team |
 | Team codes and sign-ins | No | Own code | No | See, send, replace, reset |
 | Teams, times, problems, news, organisers | No | No | No | Yes |
 | Record of changes | No | No | No | Read |
@@ -177,7 +184,7 @@ Personal data is kept to what the form already collects. Suggested retention: de
 | Supabase downloads | about 2 GB | 5 GB a month |
 | Vercel traffic | about 13 GB | 100 GB a month |
 | GitHub checks | 300 an hour | 5,000 an hour with a token |
-| Live connections | about 20 | 200 |
+| Live connections | about 40: organisers, and teams with an open question | 200 |
 
 Usage figures are estimates. File storage runs out first, at about 62 teams; above 60, lower the ZIP limit. Vercel's free plan allows personal or non-commercial use only.
 
@@ -205,6 +212,7 @@ Usage figures are estimates. File storage runs out first, at about 62 teams; abo
 
 | Ready by | What |
 |---|---|
+| Built, 28 December | Conversations with mentors, waiting dial, chime, teams to look after, invitations that explain themselves, a preview with its own database |
 | Built, 26 December | Event and tracks pages, team codes, check-in, ID card, submissions, mentors' page, organisers' site, high contrast |
 | Before 29 December | Both sites online, real teams added, codes sent |
 | After 31 December | Judging, results, certificates, winner cards. Team watch and rhythm if wanted |

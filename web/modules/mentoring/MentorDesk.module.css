@@ -1,0 +1,303 @@
+/* On a wide screen the dial stays beside the questions. On a phone, a team being helped comes before it. */
+.page {
+  grid-template: "top" auto "side" auto "rest" auto / minmax(0, 1fr);
+  gap: 40px 56px;
+}
+.page:has(> .helping) {
+  grid-template: "top" auto "helping" auto "side" auto "rest" auto / minmax(0, 1fr);
+}
+.top {
+  grid-area: top;
+  display: grid;
+  gap: 8px;
+}
+.page .helping,
+.page .part {
+  display: grid;
+  gap: 20px;
+  padding: 0;
+  border: 0;
+  scroll-margin-top: 88px;
+}
+.helping {
+  grid-area: helping;
+}
+.side {
+  grid-area: side;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.rest {
+  grid-area: rest;
+  display: grid;
+  gap: 64px;
+}
+@media (min-width: 1000px) {
+  .page {
+    grid-template: "top top" auto "side rest" 1fr / 320px minmax(0, 1fr);
+  }
+  .page:has(> .helping) {
+    grid-template: "top top" auto "side helping" auto "side rest" 1fr / 320px minmax(0, 1fr);
+  }
+}
+@media (min-width: 1000px) and (min-height: 800px) {
+  .side {
+    position: sticky;
+    top: 80px;
+    align-self: start;
+  }
+}
+
+.dial {
+  width: 100%;
+  max-width: 320px;
+  margin-inline: auto;
+  overflow: visible;
+}
+.scale,
+.spent {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.spent {
+  stroke: var(--gold);
+  transition: d 1s linear;
+}
+.spent[data-late] {
+  stroke: var(--red);
+}
+.mark {
+  fill: var(--muted);
+  font-size: 13px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.count {
+  fill: var(--ink);
+  font-size: 76px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.unit {
+  fill: var(--muted);
+  font-size: 17px;
+  text-anchor: middle;
+}
+.jewel {
+  color: var(--on-gold);
+  text-decoration: none;
+  transition: transform 1s linear;
+}
+.jewel circle {
+  fill: var(--gold);
+  stroke: var(--bg);
+  stroke-width: 3;
+}
+.jewel text {
+  fill: currentColor;
+  font-size: 15px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.jewel[data-late="true"] circle {
+  fill: var(--red);
+}
+.jewel:focus-visible {
+  outline: 0;
+}
+.jewel:is(:hover, :focus-visible) circle {
+  stroke: var(--ink);
+}
+
+.chime {
+  display: grid;
+  gap: 4px;
+}
+.chime label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chime input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border: 1px solid var(--muted);
+  border-radius: 14px;
+  background: var(--raised);
+  cursor: pointer;
+}
+.chime input::before {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.2s;
+}
+.chime input:checked {
+  border-color: var(--gold);
+  background: var(--gold);
+}
+.chime input:checked::before {
+  background: var(--on-gold);
+  transform: translateX(20px);
+}
+.chime input:focus-visible {
+  border-radius: 14px;
+}
+
+.more summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 10px;
+  color: var(--gold);
+  cursor: pointer;
+}
+.more summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.2s;
+}
+.more[open] summary::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+.more :is(ol, dl) {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+.more ol {
+  padding-left: 1.3em;
+}
+.more dt {
+  color: var(--muted);
+}
+.more dd {
+  overflow-wrap: anywhere;
+}
+.more dd strong {
+  color: var(--red);
+}
+
+.questions,
+.teams {
+  display: grid;
+  list-style: none;
+}
+.questions {
+  gap: 16px;
+}
+.card {
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  scroll-margin-top: 88px;
+}
+.card:focus,
+.card:target {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+}
+.card h3,
+.teams h3 {
+  overflow-wrap: anywhere;
+}
+.id {
+  margin-left: 6px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.status {
+  color: var(--muted);
+}
+.status:is([data-status="claimed"], [data-turn="true"]),
+.yours {
+  color: var(--gold);
+}
+.status[data-turn="true"],
+.yours {
+  font-weight: 600;
+}
+.body {
+  font-size: 1.1875rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.note {
+  color: var(--gold);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+}
+.row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.problem {
+  color: var(--red);
+}
+.problem:empty {
+  display: none;
+}
+
+.teams > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 32px;
+  padding-block: 20px;
+  border-top: 1px solid var(--line);
+}
+.teams > li > div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.teams > li > .problem {
+  grid-column: 1 / -1;
+}
+.teams > li > .keeper {
+  justify-items: end;
+}
+@media (max-width: 560px) {
+  .card {
+    padding: 16px;
+  }
+  .teams > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .teams > li > .keeper {
+    justify-items: start;
+  }
+}

@@ -7,7 +7,8 @@ import { type Day, DAYS } from "@/modules/event/config";
 import { teamId } from "@/modules/teams/code";
 import { DayDial } from "@/modules/teams/DayMark";
 import { accepts, MARK_LABEL, markOf } from "@/modules/teams/desk";
-import { loadDesk } from "./actions";
+import { useLive } from "@/modules/ui/useLive";
+import { loadDesk, TEAM_TABLES } from "./actions";
 import styles from "./Admin.module.css";
 import {
   type AdminDesk,
@@ -26,7 +27,6 @@ import {
 import { saveCsv } from "./saveCsv";
 import { SendCode } from "./SendCode";
 import { TeamDetails } from "./TeamDetails";
-import { useLive } from "./useLive";
 
 export function TeamsDesk({ first }: { first: AdminDesk }) {
   const [desk, setDesk] = useState(first);
@@ -37,7 +37,7 @@ export function TeamsDesk({ first }: { first: AdminDesk }) {
     () => DAYS.findLast((d) => first.days[d - 1] !== "early") ?? 1,
   );
   const reload = useCallback(async () => setDesk(await loadDesk()), []);
-  const live = useLive(reload);
+  const live = useLive(reload, TEAM_TABLES);
 
   const { teams, days } = desk;
   const found = teams.filter((t) => finds(t, search));

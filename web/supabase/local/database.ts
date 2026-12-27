@@ -4,7 +4,7 @@ import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
 
-/** The parts of Supabase that the migrations lean on: its roles, sign-in tables, file storage and the request's identity. */
+/** The parts of Supabase that the migrations lean on: its roles, sign-in tables, file storage, live updates and the request's identity. */
 const PLATFORM = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth; grant usage on schema auth to anon, authenticated, service_role;
@@ -26,11 +26,18 @@ const PLATFORM = `
   alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
   alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
   grant usage on schema public to anon, authenticated, service_role;
+  create publication supabase_realtime;
 `;
 
 export type Who = "visitor" | "service" | string;
-type Rows = Record<string, unknown>[];
+export type Rows = Record<string, unknown>[];
+/** Who a request comes from, as Supabase tells the database. */
+export interface Claims {
+  role: "anon" | "authenticated" | "service_role";
+  sub?: string;
+}
 
+/** The repository's own migrations on an embedded Postgres: for the tests of the rules, and for the preview on this computer. */
 export async function openDatabase() {
   const db = await PGlite.create({ extensions: { pgcrypto } });
   await db.exec(PLATFORM);
@@ -44,7 +51,18 @@ export async function openDatabase() {
       ),
     ); // hashing is slow on purpose; the tests need the check, not the wait
 
+  /** Runs one statement with a person's own rights, so that the rules decide what it may do. */
+  const withRights = (claims: Claims, sql: string, params: unknown[] = []): Promise<Rows> =>
+    db.transaction(async (tx) => {
+      await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
+      await tx.exec(`set local role ${claims.role}`);
+      return (await tx.query<Record<string, unknown>>(sql, params)).rows;
+    });
+
   return {
+    withRights,
+    /** Calls back with the text of every pg_notify on this channel. */
+    listen: (channel: string, heard: (text: string) => void) => db.listen(channel, heard),
     /** Runs as the database owner, for arranging a test. */
     async owner(sql: string, params: unknown[] = []): Promise<Rows> {
       return (await db.query<Record<string, unknown>>(sql, params)).rows;
@@ -72,13 +90,7 @@ export async function openDatabase() {
             ).rows[0]
           : null;
       if (role === "authenticated" && !user) throw new Error(`No such user: ${who}`);
-      return db.transaction(async (tx) => {
-        await tx.query("select set_config('request.jwt.claims', $1, true)", [
-          JSON.stringify({ role, sub: user?.id ?? "" }),
-        ]);
-        await tx.exec(`set local role ${role}`);
-        return (await tx.query<Record<string, unknown>>(sql, params)).rows;
-      });
+      return withRights({ role, sub: user?.id ?? "" }, sql, params);
     },
     /** Gives an organiser a role and an account, without the slow step of hashing a password. */
     async staff(email: string, role: string) {
@@ -91,10 +103,11 @@ export async function openDatabase() {
         [email],
       );
     },
-    /** Sets the clock that the rules read. */
-    async setClock(at: string | Date) {
+    /** Sets the clock that the rules read. Without a time, it runs again. */
+    async setClock(at?: string | Date) {
+      const time = at ? `'${new Date(at).toISOString()}'::timestamptz` : "now()";
       await db.exec(
-        `create or replace function private.clock() returns timestamptz language sql stable set search_path = '' as $$ select '${new Date(at).toISOString()}'::timestamptz $$`,
+        `create or replace function private.clock() returns timestamptz language sql stable set search_path = '' as $$ select ${time} $$`,
       );
     },
     close: () => db.close(),

@@ -7,6 +7,9 @@ import type { NextConfig } from "next";
 const desk = process.env.SITE === "desk";
 const database = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const dev = process.env.NODE_ENV === "development";
+/** "pnpm preview" builds both sites a second time, for the made-up database on this computer, in folders of their own. */
+const preview = process.env.PREVIEW === "1";
+const folder = `.next${preview ? "-preview" : ""}${desk ? "-desk" : ""}`;
 
 /**
  * What a page may load. Pages are prepared ahead of time, so Next's own inline scripts cannot carry a one-use number and
@@ -18,7 +21,7 @@ const policy = [
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
-  `connect-src 'self' blob: ${database} ${database.replace("https://", "wss://")}`,
+  `connect-src 'self' blob: ${database} ${database.replace(/^http/, "ws")}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",
@@ -27,7 +30,7 @@ const policy = [
 
 const nextConfig: NextConfig = {
   pageExtensions: desk ? ["desk.tsx", "desk.ts"] : ["tsx", "ts"],
-  distDir: desk && !process.env.VERCEL ? ".next-desk" : ".next",
+  distDir: process.env.VERCEL ? ".next" : folder,
   typescript: { tsconfigPath: desk ? "tsconfig.desk.json" : "tsconfig.json" }, // each site has its own list of routes
   cacheComponents: true,
   partialPrefetching: true,
