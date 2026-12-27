@@ -1,0 +1,33 @@
+.news {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.news h2 {
+  font-size: 1.5rem;
+}
+.news ul {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  list-style: none;
+}
+.news li {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 4px 24px;
+}
+.news time {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+.body {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .news li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

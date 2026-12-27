@@ -1,0 +1,114 @@
+.ask {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  max-width: 720px;
+}
+.ask > :global(.field) {
+  width: 100%;
+}
+.problem {
+  color: var(--red);
+}
+.problem:empty {
+  display: none;
+}
+.mine {
+  display: grid;
+  list-style: none;
+}
+.mine li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px 32px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.mine li > div {
+  display: grid;
+  gap: 4px;
+}
+.mine li > button {
+  flex: none;
+}
+.status {
+  color: var(--muted);
+}
+.mine [data-status="claimed"] .status,
+.queue [data-status="claimed"] .status {
+  color: var(--gold);
+}
+.queue {
+  display: grid;
+  gap: 16px;
+  list-style: none;
+}
+.queue > li {
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+.queue > li[data-mine="true"] {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+}
+.body {
+  font-size: 1.1875rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+.links a {
+  overflow-wrap: anywhere;
+}
+.queue details {
+  color: var(--muted);
+}
+.queue summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--gold);
+}
+.queue details ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 1.2em;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 20px;
+}
+.actions > :global(.field) {
+  flex: 1 1 100%;
+  max-width: 720px;
+}
+@media (max-width: 560px) {
+  .mine li {
+    display: grid;
+  }
+  .queue > li {
+    padding: 16px;
+  }
+}
+.taken {
+  display: grid;
+  gap: 16px;
+}

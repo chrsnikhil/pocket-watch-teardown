@@ -1,0 +1,33 @@
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.dial {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.dial[data-mark="late"] circle {
+  stroke-dasharray: 40 17;
+}
+.dial[data-mark="excused"] {
+  stroke: var(--ink);
+}
+.dial[data-mark="excused"] circle {
+  stroke-dasharray: 2.6 4.4;
+}
+.dial[data-mark="missed"] {
+  stroke: var(--red);
+}
+.dial[data-mark="waiting"] {
+  stroke: var(--muted);
+}
+.dial[data-mark="upcoming"] {
+  stroke: var(--line);
+}

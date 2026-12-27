@@ -1,0 +1,29 @@
+.page {
+  padding: 64px var(--gutter) 120px;
+  display: grid;
+  gap: 56px;
+}
+.page section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px 48px;
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+}
+.page h2 {
+  font-size: 1.625rem;
+}
+.page ul {
+  list-style: none;
+  display: grid;
+  gap: 16px;
+  font-size: 1.125rem;
+}
+.page li {
+  max-width: 62ch;
+}
+@media (max-width: 720px) {
+  .page section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

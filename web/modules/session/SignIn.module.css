@@ -1,0 +1,108 @@
+.page {
+  min-height: 72svh;
+  padding: 56px var(--gutter) 96px;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 24px;
+}
+.page h1 {
+  font-size: clamp(2.4rem, 5vw, 4rem);
+}
+.form {
+  width: min(100%, 520px);
+  display: grid;
+  gap: 24px;
+  justify-items: start;
+  margin-top: 8px;
+}
+.form > :global(.field),
+.form > fieldset,
+.enter {
+  width: 100%;
+}
+.form .code {
+  min-height: 72px;
+  font-size: 1.875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.form .code::placeholder {
+  font-weight: 400;
+}
+.team {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 8px;
+  animation: arrive 0.5s both;
+}
+.team h2 {
+  overflow-wrap: anywhere;
+}
+.id {
+  font-family: var(--font-accent), Georgia, serif;
+  font-style: italic;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  color: var(--gold);
+}
+.names {
+  display: grid !important;
+}
+.names span {
+  justify-content: space-between;
+  gap: 16px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.names small {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.enter {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+  animation: arrive 0.35s both;
+}
+.enter > :global(.field) {
+  width: 100%;
+}
+.problem {
+  color: var(--red);
+}
+.problem:empty {
+  display: none;
+}
+.demo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+.demo h2 {
+  font-size: 1.1875rem;
+  letter-spacing: 0;
+}
+.demo h2,
+.demo p {
+  flex: 0 0 100%;
+  max-width: none;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team,
+  .enter {
+    animation: none;
+  }
+}
