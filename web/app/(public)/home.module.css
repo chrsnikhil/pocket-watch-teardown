@@ -1,0 +1,146 @@
+.story {
+  position: relative;
+  margin-top: -72px;
+}
+.chapter {
+  position: relative;
+  min-height: 130svh;
+  display: flex;
+  align-items: center;
+  padding: 120px var(--gutter);
+}
+.hero {
+  min-height: 100svh;
+}
+.runway {
+  height: 170svh;
+}
+.right {
+  justify-content: flex-end;
+}
+.panel {
+  width: min(100%, 500px);
+  display: grid;
+  gap: 18px;
+}
+.lead {
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+.dates {
+  font-family: var(--font-accent), Georgia, serif;
+  font-style: italic;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  color: var(--gold);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+.tracks {
+  list-style: none;
+  display: grid;
+}
+.tracks li {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.1875rem;
+  font-weight: 500;
+  transition:
+    color 0.15s,
+    padding 0.25s;
+}
+.tracks li:hover,
+.tracks li:focus-visible {
+  color: var(--gold);
+  padding-left: 12px;
+}
+.days {
+  list-style: none;
+  display: grid;
+  gap: 26px;
+  margin-top: 8px;
+}
+.facts div {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+.facts dt {
+  font-weight: 600;
+}
+.facts dd {
+  color: var(--muted);
+}
+.prizes {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 16px;
+  margin: 8px 0;
+}
+.prizes strong {
+  display: block;
+  font-size: clamp(1.7rem, 5vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.prizes li:first-child strong {
+  color: var(--gold);
+}
+.prizes span {
+  color: var(--muted);
+}
+.sub {
+  margin-top: 18px;
+}
+.scores div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.scores dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 860px) {
+  .chapter {
+    align-items: flex-end;
+    padding-block: 56svh 48px;
+  }
+  .hero {
+    padding-bottom: 28px;
+  }
+  .panel {
+    position: relative;
+    width: 100%;
+  }
+  .panel::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -72px calc(-1 * var(--gutter)) -48px;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 90%, transparent) 96px);
+  }
+  .hero .panel {
+    gap: 14px;
+  }
+  .hero .panel::before {
+    background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 70%, transparent) 96px);
+  }
+  .hero .actions {
+    flex-wrap: nowrap;
+    margin-top: 4px;
+  }
+  .hero .actions > * {
+    flex: 1;
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+}

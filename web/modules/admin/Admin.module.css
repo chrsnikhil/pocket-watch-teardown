@@ -1,0 +1,361 @@
+.page {
+  padding: 40px var(--gutter) 96px;
+  display: grid;
+  gap: 32px;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-height: 80svh;
+}
+.page h1 {
+  font-size: clamp(2.2rem, 4vw, 3rem);
+}
+.page h2 {
+  font-size: 1.75rem;
+}
+.page section {
+  display: grid;
+  gap: 16px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+.waiting {
+  padding: 48px var(--gutter);
+  min-height: 80svh;
+  color: var(--muted);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px 32px;
+}
+.head > div:first-child {
+  display: grid;
+  gap: 8px;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 20px 40px;
+}
+.tools > label {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+.link {
+  flex: none;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.link:disabled {
+  opacity: 0.6;
+}
+.teams,
+.members,
+.list,
+.preview,
+.notes ul {
+  list-style: none;
+}
+.teams > li {
+  border-top: 1px solid var(--line);
+}
+.teams > li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 124px;
+  gap: 12px 32px;
+  align-items: center;
+  min-height: 84px;
+}
+.name {
+  display: grid;
+  gap: 2px;
+  align-self: stretch;
+  align-content: center;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.name:hover strong {
+  color: var(--gold);
+}
+.name strong {
+  font-size: 1.1875rem;
+  font-weight: 600;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(3, 132px);
+}
+.days > div {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  font-size: 0.9375rem;
+}
+.days > [data-now="true"] {
+  background: var(--raised);
+}
+.dials {
+  display: flex;
+  gap: 4px;
+}
+.dials > span {
+  display: flex;
+  border-radius: 50%;
+}
+.dials > [data-stuck="true"] {
+  outline: 2px solid var(--red);
+  outline-offset: 0;
+}
+.remind {
+  justify-self: end;
+}
+.remind :global(.button) {
+  padding-inline: 16px;
+  white-space: nowrap;
+}
+.details {
+  display: grid;
+  gap: 16px;
+  padding: 4px 0 28px;
+}
+.members {
+  display: grid;
+  gap: 12px;
+}
+.members > li {
+  display: grid;
+  gap: 4px;
+  padding: 16px 20px;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+.member {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  gap: 16px 32px;
+}
+.member p,
+.member h3 {
+  overflow-wrap: anywhere;
+}
+.member dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.member dt {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.member dd {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.member dd strong {
+  color: var(--red);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 20px;
+}
+.actions > p {
+  flex-basis: 100%;
+}
+.actions :global(.field) {
+  flex: 0 1 300px;
+}
+.actions :global(.field[data-wide]) {
+  flex: 1 1 100%;
+  max-width: 720px;
+}
+.problem {
+  color: var(--red);
+}
+.code {
+  font-size: 1.375rem;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+.steps {
+  display: grid;
+  gap: 6px;
+  padding-left: 1.3em;
+}
+.file {
+  position: relative;
+  justify-self: start;
+}
+.file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.file input:focus-visible + span,
+.file:focus-within span {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+.preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px 32px;
+}
+.page .notes {
+  padding: 20px;
+  border: 1px solid var(--red);
+  border-radius: var(--radius);
+}
+.notes ul,
+.result {
+  display: grid;
+  gap: 8px;
+}
+.list {
+  display: grid;
+}
+.list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 16px 32px;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.list li:first-child {
+  border-top: 0;
+}
+.page button:only-of-type {
+  justify-self: start;
+}
+.panel {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.panel p {
+  overflow-wrap: anywhere;
+  max-width: none;
+}
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.projectRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px 124px;
+  gap: 8px 32px;
+  align-items: center;
+  min-height: 84px;
+}
+.parts {
+  display: grid;
+  gap: 8px;
+}
+.parts > [data-in="true"] {
+  color: var(--gold);
+}
+.bar {
+  display: flex;
+  gap: 4px;
+}
+.bar i {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.bar i[data-done="true"] {
+  background: var(--gold);
+}
+.more {
+  border-top: 1px solid var(--line);
+}
+.more summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  min-height: 56px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.more summary span {
+  font-weight: 400;
+}
+.more[open] {
+  padding-bottom: 20px;
+}
+.more > div {
+  padding-top: 16px;
+}
+@media (max-width: 900px) {
+  .projectRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-bottom: 16px;
+  }
+  .projectRow .parts {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-bottom: 12px;
+  }
+  .days {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .days > div {
+    padding: 8px;
+  }
+  .dials {
+    gap: 2px;
+  }
+  .dials svg {
+    width: 20px;
+    height: 20px;
+  }
+  .member {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .member dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .members > li {
+    padding-inline: 14px;
+  }
+}

@@ -1,0 +1,8 @@
+# Never sent to Vercel: settings, and what is built or written on this computer.
+.env*
+.next
+.next-desk
+node_modules
+test-results
+playwright-report
+*.tsbuildinfo

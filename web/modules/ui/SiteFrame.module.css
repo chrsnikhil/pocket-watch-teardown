@@ -1,0 +1,140 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px var(--gutter);
+  background: linear-gradient(color-mix(in srgb, var(--bg) 95%, transparent) 30%, transparent);
+}
+.brand {
+  margin-right: auto;
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  padding: 10px 0;
+  white-space: nowrap;
+}
+.nav {
+  display: flex;
+  gap: 4px;
+}
+.nav a,
+.team,
+.signOut {
+  color: var(--ink);
+  text-decoration: none;
+  padding: 12px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.nav a:hover,
+.team:hover,
+.signOut:hover,
+.nav a[aria-current] {
+  color: var(--gold);
+}
+.nav + .team {
+  margin-left: -16px;
+}
+.lume {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  margin-inline: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.lume svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  transition: filter 0.3s;
+}
+.lume:hover {
+  color: var(--gold);
+}
+.lume[aria-pressed="true"] {
+  color: var(--gold);
+}
+.lume[aria-pressed="true"] svg {
+  filter: drop-shadow(0 0 5px var(--gold));
+}
+.signOut {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.header[data-member] {
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.footer {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 24px 48px;
+  padding: 48px var(--gutter) 64px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+@media (max-width: 640px) {
+  .nav {
+    display: none;
+  }
+  .nav + .team {
+    margin-left: 0;
+  }
+  .header {
+    gap: 6px;
+  }
+  .header :global(.button) {
+    padding-inline: 16px;
+  }
+  .header :global(.button) span {
+    display: none;
+  }
+  .header .team {
+    padding-inline: 8px;
+  }
+  .header[data-member] {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-bottom: 0;
+  }
+  .header[data-member] .nav {
+    display: flex;
+    order: 1;
+    flex-basis: 100%;
+    margin-inline: -12px;
+    overflow-x: auto;
+  }
+  .header[data-member] .signOut {
+    margin-right: -12px;
+  }
+}
+@media (max-width: 400px) {
+  .brand {
+    font-size: 1.125rem;
+  }
+  .header {
+    gap: 4px;
+  }
+  .header :global(.button) {
+    padding-inline: 12px;
+  }
+}

@@ -1,0 +1,10 @@
+.next
+.next-desk
+public
+test-results
+playwright-report
+pnpm-lock.yaml
+next-env.d.ts
+# written by tools
+AGENTS.md
+lib/supabase/types.ts
