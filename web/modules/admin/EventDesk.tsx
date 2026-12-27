@@ -216,6 +216,7 @@ const ROLES = {
   judge: "Judge",
 } as const;
 function Organisers({ staff }: Pick<EventDeskData, "staff">) {
+  const router = useRouter();
   const { busy, problem, change } = useChange();
   const [invited, setInvited] = useState<{ name: string; email: string; code: string } | null>(
     null,
@@ -238,6 +239,7 @@ function Organisers({ staff }: Pick<EventDeskData, "staff">) {
           <li key={email + role}>
             <div>
               {name || email}
+              {you && " (you)"}
               <br />
               <span className="muted">
                 {name && `${email}, `}
@@ -245,7 +247,19 @@ function Organisers({ staff }: Pick<EventDeskData, "staff">) {
               </span>
             </div>
             {you ? (
-              <span className="muted">You</span>
+              <button
+                type="button"
+                className={styles.link}
+                disabled={busy}
+                onClick={() =>
+                  change(async () => {
+                    const code = await inviteOrganiser(email, name, role);
+                    router.push(`/invite#${code}`); // an invitation to yourself sets a new password
+                  })
+                }
+              >
+                Change my password
+              </button>
             ) : (
               <button
                 type="button"

@@ -6,6 +6,8 @@
     "**/*.tsx",
     "**/*.mts",
     ".next-desk/types/**/*.ts",
-    ".next-desk/dev/types/**/*.ts"
+    ".next-desk/dev/types/**/*.ts",
+    ".next-preview-desk/types/**/*.ts",
+    ".next-preview-desk/dev/types/**/*.ts"
   ]
 }

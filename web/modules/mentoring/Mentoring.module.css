@@ -15,100 +15,73 @@
 }
 .mine {
   display: grid;
-  list-style: none;
-}
-.mine li {
-  display: flex;
-  justify-content: space-between;
-  align-items: start;
-  gap: 8px 32px;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.mine li > div {
-  display: grid;
-  gap: 4px;
-}
-.mine li > button {
-  flex: none;
-}
-.status {
-  color: var(--muted);
-}
-.mine [data-status="claimed"] .status,
-.queue [data-status="claimed"] .status {
-  color: var(--gold);
-}
-.queue {
-  display: grid;
   gap: 16px;
+  max-width: 720px;
   list-style: none;
 }
-.queue > li {
+.mine > li {
   display: grid;
   gap: 14px;
   padding: 20px 24px;
   border-radius: var(--radius);
   background: var(--raised);
+  overflow-wrap: anywhere;
 }
-.queue > li[data-mine="true"] {
-  outline: 2px solid var(--gold);
-  outline-offset: -2px;
-}
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 24px;
-}
-.body {
-  font-size: 1.1875rem;
+.question {
+  font-size: 1.125rem;
   white-space: pre-line;
-  overflow-wrap: anywhere;
 }
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-}
-.links a {
-  overflow-wrap: anywhere;
-}
-.queue details {
+.status {
   color: var(--muted);
 }
-.queue summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
+.mine > [data-status="claimed"] > .status {
   color: var(--gold);
 }
-.queue details ul {
+.talk {
   display: grid;
-  gap: 6px;
-  padding-left: 1.2em;
+  gap: 10px;
+  list-style: none;
+}
+.talk li {
+  justify-self: start;
+  max-width: min(88%, 620px);
+  padding: 10px 16px 12px;
+  border-radius: var(--radius) var(--radius) var(--radius) 2px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+.talk li[data-own="true"] {
+  justify-self: end;
+  border-radius: var(--radius) var(--radius) 2px var(--radius);
+  background: color-mix(in srgb, var(--gold) 13%, var(--bg));
+}
+.said {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.said strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.said time {
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.write {
+  display: grid;
+  gap: 12px;
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   gap: 12px 20px;
 }
-.actions > :global(.field) {
-  flex: 1 1 100%;
-  max-width: 720px;
-}
 @media (max-width: 560px) {
-  .mine li {
-    display: grid;
-  }
-  .queue > li {
+  .mine > li {
     padding: 16px;
   }
-}
-.taken {
-  display: grid;
-  gap: 16px;
+  .talk li {
+    max-width: 94%;
+  }
 }

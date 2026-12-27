@@ -5,8 +5,8 @@ import { signInToPreview } from "./preview";
 import { zip } from "./zip";
 
 /**
- * The whole event with one made-up team, across both sites and the real database. It needs the preview accounts, so once
- * they are removed before launch it cannot touch real teams. It removes what it made. See "Before launch" in README.md.
+ * The whole event with one made-up team, across both sites and the database of "pnpm preview". It removes what it made, so
+ * it can run again.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -131,9 +131,9 @@ test("an organiser adds teams from the form's answers, and doing it twice change
       "1st Year CSE-A",
     ]),
     ...Array(12 - members.length * 3).fill(""),
-    "",
+    "90000 00009",
     TRACK,
-    "No",
+    "Yes",
     "",
   ];
   const sheet = [head, line(TEAM, "One Test", "Two Test"), line("Half a Team", "Solo Person")];
@@ -305,10 +305,8 @@ test("a team fills in its project, sends the files and hands in", async () => {
   expect((await readFile(await (await saving).path())).subarray(0, 5).toString()).toBe("%PDF-");
 });
 
-test("a new mentor joins by invitation, takes a question and answers it", async () => {
-  test.setTimeout(75_000);
-  const { admin, mentor, one } = people;
-  const question = `The queue counter shows minus one (${Date.now()})`;
+test("a new mentor joins by invitation, and a used link leads people in", async () => {
+  const { admin, mentor } = people;
   await admin.goto("/event");
   await admin.getByLabel("Name", { exact: true }).fill("Browser Mentor");
   await admin.getByLabel("Email", { exact: true }).fill(MENTOR);
@@ -317,31 +315,84 @@ test("a new mentor joins by invitation, takes a question and answers it", async 
   await expect(admin.getByRole("button", { name: "Copied" })).toBeVisible();
   invitation = /http\S+\/invite#\S+/.exec(await clipboard(admin))![0];
   await mentor.goto(invitation);
-  await mentor.locator("input[name=password]").fill(PASSWORDS.mentor);
-  await mentor.locator("form button[data-kind=primary]").click();
+  await expect(mentor.getByRole("heading", { name: "Welcome, Browser Mentor" })).toBeVisible();
+  await expect(mentor.getByLabel("You will sign in with")).toHaveValue(MENTOR);
+  await mentor.getByLabel("Choose a password").fill(PASSWORDS.mentor);
+  await mentor.getByRole("button", { name: "Open the desk" }).click();
   await expect(mentor).toHaveURL(`${DESK}/help`); // a mentor sees the questions, and nothing else
   for (const path of ["/", "/projects", "/add", "/event"]) {
     await mentor.goto(path);
     await expect(mentor, path).toHaveURL(`${DESK}/help`);
     await expect(mentor.getByRole("heading", { name: "Help" })).toBeVisible();
   }
+  await mentor.goto(invitation);
+  await expect(mentor.getByText(/This invitation has been used/)).toBeVisible();
+  await expect(mentor.getByText("You are already signed in as Browser Mentor.")).toBeVisible();
+  await mentor.getByRole("link", { name: "Open the desk" }).click();
+  await expect(mentor).toHaveURL(`${DESK}/help`);
+});
 
+test("a mentor and a team talk until the question is solved, with both pages open", async () => {
+  test.setTimeout(75_000);
+  const { mentor, one } = people;
+  const question = `The queue counter shows minus one (${Date.now()})`;
   await one.goto("/me#help");
   await one.getByLabel("What are you stuck on?").fill(question);
   await one.getByRole("button", { name: "Ask a mentor" }).click();
-  await expect(one.getByText("Waiting for a mentor")).toBeVisible();
-  await mentor.goto("/help");
+  const mine = one.getByRole("listitem").filter({ hasText: question });
+  await expect(mine.getByText("Waiting for a mentor")).toBeVisible();
+
   const asked = mentor.getByRole("listitem").filter({ hasText: question }).first();
+  await expect(asked).toBeVisible(); // nobody has loaded this page again
+  await expect(
+    mentor.getByRole("link", { name: new RegExp(`${TEAM}, waiting just now`) }),
+  ).toBeVisible();
+  await expect(asked.getByRole("link", { name: /^Call/ })).toHaveCount(0);
   await asked.getByRole("button", { name: "I will help" }).click();
   await expect(mentor.getByRole("heading", { name: "You are helping" })).toBeVisible();
-  await arrives(one, "Browser Mentor is on it");
+  await expect(asked).toBeFocused();
+  await expect(asked.getByRole("link", { name: /^Call/ })).toBeVisible();
+  await expect(mine.getByText("Browser Mentor is helping you")).toBeVisible();
+
   await asked
-    .getByLabel(/^Your answer/)
+    .getByLabel("Write to the team")
     .fill("Start at zero. See https://developer.mozilla.org/en-US/docs/Web/JavaScript");
-  await asked.getByRole("button", { name: "Send and close" }).click();
+  await asked.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(mine.getByRole("link", { name: /developer\.mozilla\.org/ })).toBeVisible();
+  await expect(asked.getByLabel("Write to the team")).toHaveValue("");
+  await mine.getByLabel("Write to Browser Mentor").fill("Now it shows two at the start");
+  await mine.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(asked.getByText("They wrote back")).toBeVisible();
+  await expect(asked.getByText("Now it shows two at the start")).toBeVisible();
+  await asked.getByLabel("Write to the team").fill("Then two people are really waiting.");
+  await asked.getByRole("button", { name: "Send and finish" }).click();
   await expect(mentor.getByRole("heading", { name: "You are helping" })).toHaveCount(0);
-  await arrives(one, "Answered by Browser Mentor");
-  await expect(one.getByRole("link", { name: /developer\.mozilla\.org/ })).toBeVisible();
+  await expect(mine.getByText("Finished by Browser Mentor")).toBeVisible();
+
+  await mine.getByRole("button", { name: "Still stuck? Ask again" }).click();
+  await mine.getByLabel("What still does not work?").fill("It is minus one again");
+  await mine.getByRole("button", { name: "Ask again" }).click();
+  await expect(asked.getByText(/You helped before, and the team is still stuck/)).toBeVisible();
+  await mine.getByRole("button", { name: "We solved it" }).click();
+  await expect(asked).toHaveCount(0);
+  await mentor.getByRole("radio", { name: /^Finished/ }).check();
+  await expect(asked.getByText("Solved by the team")).toBeVisible();
+});
+
+test("a mentor looks after a team that asked for one", async () => {
+  const { mentor, one } = people;
+  await mentor.goto("/help");
+  const team = mentor
+    .getByRole("listitem")
+    .filter({ has: mentor.getByRole("heading", { name: TEAM }) });
+  await team.getByRole("button", { name: `Look after ${TEAM}` }).click();
+  await expect(team.getByText("Yours", { exact: true })).toBeVisible();
+  await expect(team.getByRole("link", { name: /^Call/ })).toBeVisible();
+  await one.goto("/me");
+  await expect(one.getByText(/Browser Mentor looks after your team/)).toBeVisible();
+  await team.getByRole("button", { name: `Stop looking after ${TEAM}` }).click();
+  await expect(team.getByRole("button", { name: `Look after ${TEAM}` })).toBeVisible();
+  await expect(team.getByRole("link", { name: /^Call/ })).toHaveCount(0);
 });
 
 test("an organiser gives more time, excuses a student and frees a place", async () => {
@@ -436,9 +487,8 @@ test("removing the team and the mentor removes their files and their way in", as
   await mentor.goto("/help");
   await expect(mentor).toHaveURL(`${DESK}/sign-in`);
   await mentor.goto(invitation);
-  await mentor.locator("input[name=password]").fill(PASSWORDS.mentor);
-  await mentor.locator("form button[data-kind=primary]").click();
   await expect(mentor.getByText(/This invitation has been used/)).toBeVisible();
+  await expect(mentor.getByText(/You are already signed in/)).toHaveCount(0);
   await admin.getByLabel("Start").fill(times.start);
   await admin.getByLabel("Deadline").fill(times.deadline);
   await saveTimes(admin);

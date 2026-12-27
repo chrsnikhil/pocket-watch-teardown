@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Invitation" };
 export default function InvitePage() {
   return (
     <main id="main" className={styles.page}>
-      <h1>You are invited</h1>
+      <h1>Your invitation</h1>
       <AcceptInvite />
     </main>
   );

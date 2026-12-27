@@ -142,14 +142,50 @@ export type Database = {
         }
         Relationships: []
       }
+      help_messages: {
+        Row: {
+          body: string
+          by_name: string
+          created_at: string
+          from_mentor: boolean
+          id: number
+          request_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          by_name: string
+          created_at?: string
+          from_mentor: boolean
+          id?: never
+          request_id: string
+        }
+        Update: {
+          body?: string
+          by_name?: string
+          created_at?: string
+          from_mentor?: boolean
+          id?: never
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "help_messages_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "help_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       help_requests: {
         Row: {
-          answer: string
           body: string
           claimed_at: string | null
           claimed_by: string | null
           claimed_name: string | null
           closed_at: string | null
+          closed_by: string | null
           created_at: string
           day: number
           id: string
@@ -157,15 +193,16 @@ export type Database = {
           source: string
           status: string
           team_id: string
+          waiting_since: string
         }
         ComputedFields: never
         Insert: {
-          answer?: string
           body: string
           claimed_at?: string | null
           claimed_by?: string | null
           claimed_name?: string | null
           closed_at?: string | null
+          closed_by?: string | null
           created_at?: string
           day: number
           id?: string
@@ -173,14 +210,15 @@ export type Database = {
           source?: string
           status?: string
           team_id: string
+          waiting_since?: string
         }
         Update: {
-          answer?: string
           body?: string
           claimed_at?: string | null
           claimed_by?: string | null
           claimed_name?: string | null
           closed_at?: string | null
+          closed_by?: string | null
           created_at?: string
           day?: number
           id?: string
@@ -188,6 +226,7 @@ export type Database = {
           source?: string
           status?: string
           team_id?: string
+          waiting_since?: string
         }
         Relationships: [
           {
@@ -387,6 +426,36 @@ export type Database = {
           },
         ]
       }
+      team_mentors: {
+        Row: {
+          email: string
+          name: string
+          since: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          email: string
+          name: string
+          since?: string
+          team_id: string
+        }
+        Update: {
+          email?: string
+          name?: string
+          since?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_mentors_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: true
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teams: {
         Row: {
           confirmed_at: string | null
@@ -491,10 +560,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      answer_help: {
-        Args: { p_answer: string; p_id: string }
-        Returns: undefined
-      }
+      ask_again: { Args: { p_body: string; p_id: string }; Returns: undefined }
       ask_for_help: { Args: { p_body: string }; Returns: undefined }
       check_in: {
         Args: { p_day: number; p_line: string; p_mood: string; p_work: string }
@@ -525,6 +591,10 @@ export type Database = {
         Args: { p_day: number; p_member: string; p_reason: string }
         Returns: undefined
       }
+      finish_help: {
+        Args: { p_body: string; p_id: string }
+        Returns: undefined
+      }
       import_teams: { Args: { p_rows: Json }; Returns: Json }
       invite_organiser: {
         Args: { p_email: string; p_name: string; p_role: string }
@@ -534,9 +604,14 @@ export type Database = {
         Args: { p_code: string; p_member: string; p_password: string }
         Returns: undefined
       }
+      look_after: {
+        Args: { p_on: boolean; p_team: string }
+        Returns: undefined
+      }
       mentor_desk: { Args: Record<PropertyKey, never>; Returns: Json }
       my_desk: { Args: Record<PropertyKey, never>; Returns: Json }
       new_team_code: { Args: { p_team: string }; Returns: string }
+      open_invite: { Args: { p_code: string }; Returns: Json }
       open_team: { Args: { p_code: string }; Returns: Json }
       release_help: { Args: { p_id: string }; Returns: undefined }
       reset_sign_in: { Args: { p_member: string }; Returns: undefined }
@@ -561,6 +636,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      say_in_help: { Args: { p_body: string; p_id: string }; Returns: undefined }
       set_card_look: { Args: { p_look: Json }; Returns: undefined }
       submit_project: {
         Args: Record<PropertyKey, never>

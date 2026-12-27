@@ -97,7 +97,7 @@ export function TeamDesk({ desk, children }: Props) {
       </section>
       <section id="help" aria-labelledby="help-title" className={styles.part}>
         <h2 id="help-title">Help from a mentor</h2>
-        <AskMentor requests={team.help} />
+        <AskMentor requests={team.help} mentor={team.mentor} now={readAt} />
       </section>
       <Members team={team} days={days} />
       {early ? today : card}

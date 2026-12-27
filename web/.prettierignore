@@ -1,5 +1,7 @@
 .next
 .next-desk
+.next-preview
+.next-preview-desk
 public
 test-results
 playwright-report

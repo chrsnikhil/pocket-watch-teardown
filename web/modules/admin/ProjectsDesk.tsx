@@ -8,8 +8,9 @@ import { HandedIn } from "@/modules/submissions/HandedIn";
 import { isDone, REQUIRED } from "@/modules/submissions/project";
 import { ProjectForm } from "@/modules/submissions/ProjectForm";
 import { teamId } from "@/modules/teams/code";
+import { useLive } from "@/modules/ui/useLive";
 import { useTask } from "@/modules/ui/useTask";
-import { giveTime, loadDesk } from "./actions";
+import { giveTime, loadDesk, TEAM_TABLES } from "./actions";
 import styles from "./Admin.module.css";
 import {
   type AdminDesk,
@@ -21,7 +22,6 @@ import {
   toIndiaField,
 } from "./attendance";
 import { saveCsv } from "./saveCsv";
-import { useLive } from "./useLive";
 
 const VIEWS = {
   all: ["All", () => true],
@@ -37,7 +37,7 @@ export function ProjectsDesk({ first }: { first: AdminDesk }) {
   const [view, setView] = useState<View>("all");
   const [openTeam, setOpenTeam] = useState<string | null>(null);
   const reload = useCallback(async () => setDesk(await loadDesk()), []);
-  const live = useLive(reload);
+  const live = useLive(reload, TEAM_TABLES);
   const found = desk.teams.filter((t) => finds(t, search));
   const shown = found.filter(VIEWS[view][1]);
   const handed = desk.teams.filter(VIEWS.in[1]).length;
