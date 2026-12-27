@@ -142,6 +142,42 @@ export type Database = {
         }
         Relationships: []
       }
+      help_messages: {
+        Row: {
+          body: string
+          by_name: string
+          created_at: string
+          from_mentor: boolean
+          id: number
+          request_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          by_name: string
+          created_at?: string
+          from_mentor: boolean
+          id?: never
+          request_id: string
+        }
+        Update: {
+          body?: string
+          by_name?: string
+          created_at?: string
+          from_mentor?: boolean
+          id?: never
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "help_messages_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "help_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       help_requests: {
         Row: {
           body: string
@@ -385,6 +421,36 @@ export type Database = {
             foreignKeyName: "team_members_team_id_fkey"
             columns: ["team_id"]
             isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_mentors: {
+        Row: {
+          email: string
+          name: string
+          since: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          email: string
+          name: string
+          since?: string
+          team_id: string
+        }
+        Update: {
+          email?: string
+          name?: string
+          since?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_mentors_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: true
             referencedRelation: "teams"
             referencedColumns: ["id"]
           },
