@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { supabaseEnv } from "./env";
+import { serverFetch } from "./fetch";
 import type { Database } from "./types";
 
 export async function serverClient() {
@@ -10,6 +11,7 @@ export async function serverClient() {
   const store = await cookies();
   await io(); // the client reads the clock at once, so it belongs to the request and not to the prepared page
   return createServerClient<Database>(url, key, {
+    global: { fetch: serverFetch },
     cookies: {
       getAll: () => store.getAll(),
       setAll(list) {

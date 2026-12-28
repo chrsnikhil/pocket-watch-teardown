@@ -46,11 +46,12 @@ export function StaffSignIn() {
   const { busy, problem, run } = useTask();
   const me = useWhoIsIn();
   const enter = (form: FormData) =>
-    run(async () => {
+    run(async (say) => {
       await signIn(
         String(form.get("email")).trim().toLowerCase(),
         String(form.get("password")),
         WRONG,
+        say,
       );
       if (!(await whoIsIn())) {
         await browserClient().auth.signOut({ scope: "local" });

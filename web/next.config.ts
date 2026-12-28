@@ -47,6 +47,15 @@ const nextConfig: NextConfig = {
         ...(desk ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
       ],
     },
+    // the watch weighs 6 MB: a device keeps it for a day instead of asking about each file on every visit
+    ...["/watch/:file*", "/draco/:file*", "/brand/:file*", "/tracks/:file(.+\\.webp)"].map(
+      (source) => ({
+        source,
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+        ],
+      }),
+    ),
   ],
 };
 

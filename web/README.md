@@ -95,6 +95,22 @@ To set the projects up from nothing, make two with the framework Next.js. Give b
 
 The code is public, so anyone can learn that an organisers' site exists. Its address appears nowhere, search engines are told to stay away, and without an invited account it shows only a sign-in form.
 
+## Many people at once
+
+- **Public pages** are prepared ahead of time and come from Vercel's network, so visitors never reach the database.
+- **An open team page** asks the database every minute if anything has changed (`modules/teams/news.ts`) and is built again only then. Without an answer it stays as it is, with everything typed in it. Do not go back to a plain `router.refresh()` on a timer: it uses up the free plan's CPU time, and a failed one replaces the page.
+- **Reading on the server** has a time limit and is tried again after a stumble (`lib/supabase/fetch.ts`). A page that still cannot be read tries again by itself.
+- **Signing in** waits in line when the service is busy, and a busy service never signs anybody out.
+- **Organisers' pages** read at most every four seconds, however many check-ins arrive.
+
+| Free plan limit                     | What happens beyond it                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| Vercel: 4 hours of CPU time a month | Vercel can pause the whole account, **both sites together**, often for 30 days             |
+| Supabase: 150 sign-ins in 5 minutes | Per network address, 30 of them at once. Raise it under **Authentication, Rate Limits**    |
+| Supabase: 200 live connections      | Organisers' pages and teams with an open question. Beyond it, pages look once a minute     |
+| Supabase: 5 GB sent out a month     | A warning first, then the database stops answering. Large downloads of project files count |
+| Supabase: 1 GB of files             | About 60 teams with the largest files allowed                                              |
+
 ## Before launch
 
 1. **Done on 27 December 2026:** `supabase/before-launch.sql` removed the made-up teams and accounts and set the planned times. It stops if real students are in the database, so it cannot harm them.
