@@ -47,7 +47,7 @@ Response sheet ── pasted or uploaded by an admin ─► Organisers' site
 - **One modular app.** Modules: `event`, `tracks`, `teams`, `checkin`, `submissions`, `mentoring`, `card`, `watch`, `physics`, `session`, `admin`, `ui`.
 - **The database is the authority.** Row-level security decides who reads and writes. Rules involving time or several tables are Postgres functions that use the server's clock.
 - **Files go directly from the browser to Storage**, because Vercel functions reject bodies over 4.5 MB. Paths are `{team_id}/slides/...` and `{team_id}/zip/...`; type and size limits are set on the bucket.
-- **Live updates** are used only on the organisers' site. Student pages refetch every 60 seconds and when the student comes back to them, which stays under the limit of 200 live connections.
+- **Live updates** are used on the organisers' site, and by teams with an open question. Other student pages ask the database every 60 seconds, and when the student comes back, whether anything has changed. Only then is the page built again on the server, so waiting pages cost no server time and a failed check never replaces a page.
 - **Public pages** are prepared ahead of time, so public traffic does not reach the database.
 - **Later, if wanted:** a scheduled function for GitHub push times and link checks. The rules below apply to it.
 

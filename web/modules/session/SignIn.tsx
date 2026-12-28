@@ -93,14 +93,14 @@ function FindTeam() {
 
   const me = team.members.find((m) => m.id === who);
   const enter = (password: string) =>
-    run(async () => {
+    run(async (say) => {
       if (!me) return;
       if (codeFrom(password) === team.code)
         throw new Refused(
           "Your whole team knows the team code. Choose a password that only you know.",
         );
-      if (me.joined) await signIn(addressOf(me.id), password, "That password is not right.");
-      else await takePlace(team.code, me.id, password);
+      if (me.joined) await signIn(addressOf(me.id), password, "That password is not right.", say);
+      else await takePlace(team.code, me.id, password, say);
       location.assign(me.joined ? "/me" : "/me#card"); // a full load starts the new session cleanly
       await new Promise(() => {}); // the button stays busy until the new page is here
     });

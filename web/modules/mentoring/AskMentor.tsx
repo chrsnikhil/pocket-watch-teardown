@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
+import { lookForNews } from "@/modules/teams/news";
 import { useLive } from "@/modules/ui/useLive";
 import { useTask } from "@/modules/ui/useTask";
 import { askAgain, askForHelp, closeHelp, sayInHelp, TALK_TABLES } from "./actions";
@@ -36,7 +37,8 @@ export function AskMentor({
   const reload = useCallback(() => router.refresh(), [router]);
   // only a team in the middle of a question keeps a line open, because the free plan has 200 for everybody
   const talking = requests.some((r) => r.status !== "closed");
-  useLive(reload, talking ? TALK_TABLES : []);
+  const look = useCallback(() => lookForNews(reload), [reload]);
+  useLive(look, talking ? TALK_TABLES : []);
   const ask = (form: HTMLFormElement) =>
     run(async () => {
       await askForHelp(String(new FormData(form).get("body")));

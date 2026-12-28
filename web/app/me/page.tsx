@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { Announcements } from "@/modules/announcements/Announcements";
 import { readAnnouncements } from "@/modules/announcements/read";
+import { KeepFresh } from "@/modules/teams/KeepFresh";
 import { readDesk } from "@/modules/teams/readDesk";
 import { TeamDesk } from "@/modules/teams/TeamDesk";
 import styles from "@/modules/teams/TeamDesk.module.css";
-import { KeepFresh } from "@/modules/ui/KeepFresh";
 
 export default function MyTeamPage() {
   return (
@@ -24,7 +24,7 @@ async function MyTeam() {
   return (
     <TeamDesk desk={desk}>
       <Announcements first={news} />
-      <KeepFresh />
+      <KeepFresh print={desk.print} />
     </TeamDesk>
   );
 }
