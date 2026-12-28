@@ -48,10 +48,6 @@ export function SiteFooter() {
           Instagram: {contact.instagram}
         </a>
       </p>
-      <p className="muted">
-        Pocket watch model and teardown by{" "}
-        <a href="https://github.com/chrsnikhil/pocket-watch-teardown">chrsnikhil</a>
-      </p>
     </footer>
   );
 }
