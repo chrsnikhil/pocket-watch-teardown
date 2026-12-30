@@ -19,6 +19,9 @@ export default function SignInPage() {
           <button className="button" name="who" value="mentor">
             Open as a mentor
           </button>
+          <button className="button" name="who" value="judge">
+            Open as a judge
+          </button>
         </form>
       )}
     </main>

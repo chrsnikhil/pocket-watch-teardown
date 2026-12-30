@@ -5,12 +5,12 @@ test("the public site holds no organisers' pages, and the organisers' site opens
   page,
   request,
 }) => {
-  for (const path of ["/admin", "/projects", "/help", "/add", "/event", "/invite"])
+  for (const path of ["/admin", "/projects", "/help", "/add", "/event", "/judging", "/invite"])
     expect((await request.get(path)).status(), path).toBe(404);
   await page.goto("/me");
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByLabel("Team code")).toBeVisible();
-  for (const path of ["/", "/projects", "/help", "/add", "/event"]) {
+  for (const path of ["/", "/projects", "/help", "/add", "/event", "/judging"]) {
     await page.goto(DESK + path);
     await expect(page, path).toHaveURL(`${DESK}/sign-in`);
   }

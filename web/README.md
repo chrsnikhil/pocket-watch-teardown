@@ -4,10 +4,10 @@ The website for EICON's Web Works hackathon, 29 to 31 December 2026. The 3D watc
 
 It is one codebase that builds **two sites**:
 
-| Site             | For                     | Built from                   | On this computer      |
-| ---------------- | ----------------------- | ---------------------------- | --------------------- |
-| Public site      | Visitors and students   | `*.tsx` pages in `app/`      | http://127.0.0.1:3210 |
-| Organisers' site | Admins and mentors only | `*.desk.tsx` pages in `app/` | http://localhost:3211 |
+| Site             | For                        | Built from                   | On this computer      |
+| ---------------- | -------------------------- | ---------------------------- | --------------------- |
+| Public site      | Visitors and students      | `*.tsx` pages in `app/`      | http://127.0.0.1:3210 |
+| Organisers' site | Admins, mentors and judges | `*.desk.tsx` pages in `app/` | http://localhost:3211 |
 
 The public site holds no page, link or code of the organisers' site. `e2e/confidential.spec.ts` checks that.
 
@@ -41,6 +41,7 @@ pnpm dev:desk   # the organisers' site, with the real database
 | `modules/checkin`     | Winding the watch                                                                                              |
 | `modules/submissions` | The project form, its files, and handing in                                                                    |
 | `modules/mentoring`   | Questions to mentors and their conversations, the waiting dial, the chime                                      |
+| `modules/judging`     | What judges read, their marks, and the ranking                                                                 |
 | `modules/admin`       | The organisers' site: teams, projects, adding teams, event                                                     |
 | `modules/ui`          | Shared pieces, and the high-contrast theme in `theme.ts`                                                       |
 | `lib/supabase`        | The database clients. `types.ts` describes the live tables.                                                    |
@@ -74,7 +75,7 @@ After changing the tables, add a new file in `supabase/migrations`, apply it, an
 
 **Students** open the public site with their team's code, choose their own name, and set their own password the first time. The code belongs to the team, the password to the person, so attendance stays personal. No email is needed.
 
-**Organisers** are invited from the Event page of their site. The invitation is a link that works once, for seven days. Opened again later, it leads to the desk or to the sign-in page. Mentors see only the Help page.
+**Organisers** are invited from the Event page of their site. The invitation is a link that works once, for seven days. Opened again later, it leads to the desk or to the sign-in page. Mentors see only the Help page, and judges only the Judging page.
 
 **Forgot a password?** Open the team, then **Forgot password, or wrong person**. The student uses the team code again. For an organiser, make a new invitation with the same email. To change your own, use **Change my password** on the Event page. A new password signs out that person's other devices.
 
@@ -128,4 +129,7 @@ The code is public, so anyone can learn that an organisers' site exists. Its add
 - A team code that reached the wrong people: open the team, **Replace the code**.
 - Mentors keep the Help page open with **Chime when a team asks** switched on. A question older than 30 minutes turns red on the dial.
 - A mentor who has to leave: they use **Give it back** on their questions. If they are already gone, an admin uses **Take it away** on the Help page, or removes them on the Event page, which frees all their questions and teams.
+- Judges: invite them on the Event page with the role **Judge**. They see every project that was handed in, with its files and daily check-ins, but no phone numbers, email addresses or team codes. Nobody but an admin sees another judge's marks.
+- An admin who also judges adds the role Judge to their own email on the Event page. It works at once, and the new invitation can be ignored.
+- The ranking is on the Judging page, with **Download results**. It is the average of the judges' totals, so it is fair only when every judge has scored every project. Removing a judge takes their marks out; inviting them again brings the marks back.
 - Keep a copy each evening with **Download attendance** and **Download projects**.

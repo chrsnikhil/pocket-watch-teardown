@@ -1,16 +1,17 @@
 import { Suspense } from "react";
 import styles from "@/modules/admin/Admin.module.css";
-import { readMe } from "@/modules/admin/me";
+import { type Role, readMe } from "@/modules/admin/me";
 import { MemberHeader } from "@/modules/session/MemberFrame";
 
-const ADMIN = [
-  ["/", "Teams"],
-  ["/projects", "Projects"],
-  ["/help", "Help"],
-  ["/add", "Add teams"],
-  ["/event", "Event"],
-] as const;
-const OTHERS = [["/help", "Help"]] as const;
+/** Each page, and who has work there. */
+const PAGES: readonly (readonly [href: string, name: string, roles: readonly Role[]])[] = [
+  ["/", "Teams", ["admin"]],
+  ["/projects", "Projects", ["admin"]],
+  ["/judging", "Judging", ["admin", "judge"]],
+  ["/help", "Help", ["admin", "mentor"]],
+  ["/add", "Add teams", ["admin"]],
+  ["/event", "Event", ["admin"]],
+];
 
 export default function WorkLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -27,9 +28,10 @@ export default function WorkLayout({ children }: { children: React.ReactNode }) 
 }
 async function Work({ children }: { children: React.ReactNode }) {
   const { roles } = await readMe();
+  const mine = PAGES.filter(([, , who]) => who.some((r) => roles.includes(r)));
   return (
     <>
-      <MemberHeader label="Organisers" links={roles.includes("admin") ? ADMIN : OTHERS} />
+      <MemberHeader label="Organisers" links={mine.map(([href, name]) => [href, name])} />
       <main id="main">{children}</main>
     </>
   );

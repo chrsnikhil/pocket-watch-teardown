@@ -60,7 +60,10 @@ export function FileField({
 
   return (
     <div className={`field ${styles.file}`} data-busy={share !== null}>
-      <span id={id}>{part.label}</span>
+      <span>
+        <span id={id}>{part.label}</span>
+        {part.optional && <span className="muted"> (optional)</span>}
+      </span>
       <div className={styles.drop}>
         <input
           ref={picker}

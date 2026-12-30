@@ -2,26 +2,35 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { serverClient } from "@/lib/supabase/server";
 import { EVENT } from "@/modules/event/config";
+import type { JudgeDesk } from "@/modules/judging/judging";
 import type { MentorDesk } from "@/modules/mentoring/help";
 import type { AdminDesk } from "./attendance";
-import { adminsOnly, readMe } from "./me";
+import { adminsOnly, goHome, readMe } from "./me";
 
-/** Everything about every team. The database refuses anyone who is not an admin, and mentors are sent to their own page. */
+/** Everything about every team. The database refuses anyone who is not an admin, and they are sent to their own page. */
 export async function readAdminDesk(): Promise<AdminDesk> {
   const { data, error } = await (await serverClient()).rpc("admin_desk");
-  if (error?.message.includes("not_allowed")) redirect("/help");
+  if (error?.message.includes("not_allowed")) await goHome();
   if (error?.code === "42501") redirect("/sign-in");
   if (error) throw new Error(`Could not read the teams: ${error.message}`);
   return data as unknown as AdminDesk;
 }
 
-/** Null for a judge, who has no questions to answer. */
-export async function readMentorDesk(): Promise<MentorDesk | null> {
+export async function readMentorDesk(): Promise<MentorDesk> {
   const { data, error } = await (await serverClient()).rpc("mentor_desk");
   if (error?.code === "42501") redirect("/sign-in");
-  if (error?.message.includes("not_allowed")) return null;
+  if (error?.message.includes("not_allowed")) await goHome();
   if (error) throw new Error(`Could not read the questions: ${error.message}`);
   return data as unknown as MentorDesk;
+}
+
+/** What was handed in. A judge receives their own marks, an admin everybody's. */
+export async function readJudgeDesk(): Promise<JudgeDesk> {
+  const { data, error } = await (await serverClient()).rpc("judge_desk");
+  if (error?.message.includes("not_allowed")) await goHome();
+  if (error?.code === "42501") redirect("/sign-in");
+  if (error) throw new Error(`Could not read the projects to judge: ${error.message}`);
+  return data as unknown as JudgeDesk;
 }
 
 export async function readEventDesk() {

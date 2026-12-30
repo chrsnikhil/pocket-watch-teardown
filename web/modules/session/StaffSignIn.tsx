@@ -97,7 +97,7 @@ const refuse = refuser({
 const WORK: Record<string, string> = {
   admin: "an admin, who runs the event",
   mentor: "a mentor, who answers teams' questions",
-  judge: "a judge",
+  judge: "a judge, who reviews and scores the projects",
 };
 const inWords = new Intl.ListFormat("en-IN");
 

@@ -213,7 +213,7 @@ function Brief({ track, body }: EventDeskData["briefs"][number]) {
 const ROLES = {
   admin: "Admin, can change everything",
   mentor: "Mentor, answers questions",
-  judge: "Judge",
+  judge: "Judge, scores the projects",
 } as const;
 function Organisers({ staff }: Pick<EventDeskData, "staff">) {
   const router = useRouter();
@@ -285,7 +285,7 @@ function Organisers({ staff }: Pick<EventDeskData, "staff">) {
         </label>
         <fieldset className="choice">
           <legend>Role</legend>
-          {["admin", "mentor"].map((r) => (
+          {["admin", "mentor", "judge"].map((r) => (
             <label key={r}>
               <input type="radio" name="role" value={r} defaultChecked={r === "mentor"} />
               <span>{r[0].toUpperCase() + r.slice(1)}</span>

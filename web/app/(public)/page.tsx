@@ -28,7 +28,6 @@ const DELIVERABLES = [
   ["Live link", "Your project, open to anyone"],
   ["GitHub repository", "Public, with a README and steady progress over three days"],
   ["Slides", "PDF or PPT, up to 5 MB"],
-  ["Project ZIP", "Up to 10 MB, without node_modules"],
   ["Demo video", "Optional, as a link"],
 ];
 

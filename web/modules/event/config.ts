@@ -35,12 +35,13 @@ export const EVENT = {
     { place: "Second", rupees: 1500 },
     { place: "Third", rupees: 1000 },
   ],
+  /** The table `scores` has a column for each key, with the same highest marks. */
   scoring: [
-    { name: "Working product", points: 30 },
-    { name: "Idea and usefulness", points: 25 },
-    { name: "Code and steady progress", points: 20 },
-    { name: "Design", points: 15 },
-    { name: "Presentation", points: 10 },
+    { key: "product", name: "Working product", points: 30 },
+    { key: "idea", name: "Idea and usefulness", points: 25 },
+    { key: "code", name: "Code and steady progress", points: 20 },
+    { key: "design", name: "Design", points: 15 },
+    { key: "presentation", name: "Presentation", points: 10 },
   ],
 } as const;
 

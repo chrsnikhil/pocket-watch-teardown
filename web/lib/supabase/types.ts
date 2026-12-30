@@ -293,6 +293,54 @@ export type Database = {
           },
         ]
       }
+      scores: {
+        Row: {
+          code: number
+          design: number
+          idea: number
+          judge: string
+          note: string
+          presentation: number
+          product: number
+          team_id: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: number
+          design: number
+          idea: number
+          judge: string
+          note?: string
+          presentation: number
+          product: number
+          team_id: string
+          updated_at?: string
+          version: number
+        }
+        Update: {
+          code?: number
+          design?: number
+          idea?: number
+          judge?: string
+          note?: string
+          presentation?: number
+          product?: number
+          team_id?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scores_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_roles: {
         Row: {
           email: string
@@ -604,6 +652,7 @@ export type Database = {
         Args: { p_code: string; p_member: string; p_password: string }
         Returns: undefined
       }
+      judge_desk: { Args: Record<PropertyKey, never>; Returns: Json }
       look_after: {
         Args: { p_on: boolean; p_team: string }
         Returns: undefined
@@ -638,6 +687,10 @@ export type Database = {
       }
       say_in_help: { Args: { p_body: string; p_id: string }; Returns: undefined }
       set_card_look: { Args: { p_look: Json }; Returns: undefined }
+      save_score: {
+        Args: { p_marks: Json; p_note: string; p_team: string; p_version: number }
+        Returns: undefined
+      }
       submit_project: {
         Args: Record<PropertyKey, never>
         Returns: {
