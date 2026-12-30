@@ -79,6 +79,7 @@ export async function fill(db: Database) {
   for (const [email, name, role] of [
     ["admin.demo@example.com", "Nila Demo", "admin"],
     ["mentor.demo@example.com", "Ravi Demo", "mentor"],
+    ["judge.demo@example.com", "Uma Demo", "judge"],
   ]) {
     const [{ code }] = await db.owner("select private.invite($1, $2, $3) as code", [
       email,

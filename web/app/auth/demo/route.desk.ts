@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const preview = demo();
   if (!preview) return new Response(null, NOT_HERE);
   const who = String((await request.formData()).get("who"));
-  if (!["admin", "mentor"].includes(who)) return new Response(null, NOT_HERE);
+  if (!["admin", "mentor", "judge"].includes(who)) return new Response(null, NOT_HERE);
   const client = await serverClient();
   const { error } = await client.auth.signInWithPassword({
     email: `${who}.demo@example.com`,

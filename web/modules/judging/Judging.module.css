@@ -1,0 +1,63 @@
+.form {
+  display: grid;
+  gap: 20px;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+.form :global(.field) input,
+.form :global(.field) textarea {
+  background: var(--bg);
+}
+.marks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 20px;
+  align-items: end;
+}
+.marks :global(.muted) {
+  white-space: nowrap;
+}
+.total {
+  align-self: center;
+  font-size: 1.1875rem;
+}
+.lines {
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+  list-style: none;
+}
+.lines li {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.scroll {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.table th,
+.table td {
+  padding: 12px 24px 12px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+.table thead th {
+  border: 0;
+  color: var(--muted);
+  font-weight: 400;
+}
+.table tbody th {
+  min-width: 160px;
+  font-weight: 600;
+}
+.table tbody :global(.muted) {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}

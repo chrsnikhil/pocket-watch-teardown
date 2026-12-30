@@ -79,7 +79,7 @@ describe("links", () => {
   });
 });
 
-it("knows what is still missing, and that a video is not needed", () => {
+it("knows what is still missing, and that a video and a ZIP are not needed", () => {
   expect(missing(EMPTY_PROJECT).map((m) => m.label)).toEqual([
     "Project name",
     "In one line",
@@ -87,7 +87,6 @@ it("knows what is still missing, and that a video is not needed", () => {
     "Live link",
     "Code link",
     "Slides",
-    "Project ZIP",
   ]);
   const file = { path: "a", name: "a", size: 1 };
   const full = {
@@ -100,7 +99,7 @@ it("knows what is still missing, and that a video is not needed", () => {
     slides: file,
     zip: file,
   };
-  expect(missing(full)).toEqual([]);
+  expect(missing({ ...full, zip: null })).toEqual([]);
   expect(
     changes({ ...full, pitch: "x", zip: { ...file, path: "b" }, slides: { ...file } }, full),
   ).toEqual(["in one line", "project zip"]);

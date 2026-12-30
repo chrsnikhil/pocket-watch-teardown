@@ -38,7 +38,7 @@ beforeAll(async () => {
 afterAll(() => db.close());
 beforeEach(async () => {
   await db.owner(
-    "truncate audit_log, announcements, help_requests, check_ins, submissions, projects, team_contacts, team_members, teams, staff_roles, private.staff_invites, storage.objects, auth.users restart identity cascade",
+    "truncate scores, audit_log, announcements, help_requests, check_ins, submissions, projects, team_contacts, team_members, teams, staff_roles, private.staff_invites, storage.objects, auth.users restart identity cascade",
   );
   await db.owner("update event_settings set starts_at = $1, deadline_at = $2", [
     EVENT.start,
@@ -94,6 +94,7 @@ describe("who can read what", () => {
       "projects",
       "submissions",
       "track_briefs",
+      "scores",
     ])
       await expect(db.as("visitor", `select * from ${t}`), t).rejects.toThrow(/permission denied/);
   });
@@ -601,6 +602,10 @@ describe("the project", () => {
     await save(ASHA, WORDS);
     await expect(submit(ASHA)).rejects.toThrow(/incomplete/);
     await complete();
+    await db.owner("update projects set slides = null");
+    await expect(submit(ASHA)).rejects.toThrow(/incomplete/);
+    await save(ASHA, { slides: { path: file(await teamId(ASHA), "slides"), name: "our slides" } });
+    await save(ASHA, { zip: null }); // the code link is enough
     expect(await submit(ASHA)).toMatchObject({
       version: 1,
       by_name: "Asha",
@@ -1052,4 +1057,113 @@ it("every public table has row-level security, and every privileged function pin
   ).toEqual(
     ["accept_invite", "join_team", "open_invite", "open_team"].map((proname) => ({ proname })),
   );
+});
+
+describe("judging", () => {
+  const JUDGE = "judge@licet.ac.in";
+  const OTHER = "other@licet.ac.in";
+  const MARKS = { product: 25, idea: 20, code: 15, design: 10, presentation: 5 };
+  const desk = async (who: string) =>
+    (await db.as(who, "select judge_desk() as d"))[0].d as {
+      canScore: boolean;
+      all: number;
+      judges: { name: string }[] | null;
+      teams: { name: string; submission: { version: number }; scores: { judge: string }[] }[];
+    };
+  const score = async (who: string, marks: object = MARKS, version = 1, team = ASHA) =>
+    db.as(who, "select save_score($1, $2, $3, $4)", [
+      await teamId(team),
+      version,
+      JSON.stringify(marks),
+      " Works well ",
+    ]);
+  const handIn = async (version = 1) =>
+    db.owner(
+      `insert into submissions (team_id, version, by_name, project) values ($1, $2, 'Asha', '{"name":"Study Buddy"}')`,
+      [await teamId(ASHA), version],
+    );
+  beforeEach(async () => {
+    await db.staff(JUDGE, "judge");
+    await db.staff(OTHER, "judge");
+    await windIn(ASHA);
+    await handIn();
+  });
+
+  it("shows a judge what was handed in, and nothing private", async () => {
+    const seen = await desk(JUDGE);
+    expect(seen).toMatchObject({ canScore: true, all: 2, judges: null });
+    expect(seen.teams.map((t) => t.name)).toEqual(["Null Pointers"]);
+    expect(seen.teams[0]).toMatchObject({
+      members: ["Asha", "Kabir"],
+      brief: "Solve Student Innovation",
+      checkIns: [{ day: 1, by: "Asha", line: "Built the login page" }],
+    });
+    const text = JSON.stringify(seen);
+    for (const secret of [ASHA, KABIR, "9000000001", await codeOf(ASHA)])
+      expect(text).not.toContain(secret);
+  });
+  it("gives a judge no other power", async () => {
+    for (const t of ["teams", "team_members", "team_contacts", "check_ins", "projects"])
+      expect(await count(JUDGE, t), t).toBe(0);
+    expect(await count(JUDGE, "audit_log")).toBe(0);
+    for (const sql of [
+      "select admin_desk()",
+      "select mentor_desk()",
+      "select invite_organiser('friend@licet.ac.in', 'Friend', 'admin')",
+      `select admin_submit_project('${await teamId(ASHA)}')`,
+    ])
+      await expect(db.as(JUDGE, sql), sql).rejects.toThrow(/not_allowed/);
+    await db.as(JUDGE, "delete from teams").catch(() => {});
+    expect(await db.owner("select 1 from teams")).toHaveLength(2);
+  });
+  it("keeps judging from students, mentors and visitors", async () => {
+    for (const who of [ASHA, MENTOR, STRANGER, "visitor"]) {
+      await expect(desk(who), who).rejects.toThrow(/not_allowed|permission denied/);
+      await expect(score(who), who).rejects.toThrow(/not_allowed|permission denied/);
+    }
+    await expect(score(ADMIN)).rejects.toThrow(/not_allowed/); // an admin who judges is invited as a judge too
+    await score(JUDGE);
+    for (const who of [ASHA, MENTOR, OTHER]) expect(await count(who, "scores"), who).toBe(0);
+    await expect(db.as(JUDGE, "update scores set product = 30")).rejects.toThrow(/denied/);
+  });
+  it("keeps one set of marks a judge, and shows others' marks to admins only", async () => {
+    await score(JUDGE);
+    await score(JUDGE, { ...MARKS, idea: 25 });
+    await score(OTHER);
+    expect((await desk(JUDGE)).teams[0].scores).toMatchObject([
+      { judge: JUDGE, mine: true, version: 1, note: "Works well", marks: { ...MARKS, idea: 25 } },
+    ]);
+    const all = await desk(ADMIN);
+    expect(all.canScore).toBe(false);
+    expect(all.judges?.map((j) => j.name)).toEqual(["Judge", "Other"]);
+    expect(all.teams[0].scores.map((s) => s.judge)).toEqual([JUDGE, OTHER]);
+    await db.as(ADMIN, "delete from staff_roles where email = $1", [OTHER]);
+    expect((await desk(ADMIN)).teams[0].scores.map((s) => s.judge)).toEqual([JUDGE]);
+  });
+  it("agrees with the website about the highest marks, and wants all of them", async () => {
+    const highest = Object.fromEntries(EVENT.scoring.map((s) => [s.key, s.points]));
+    await score(JUDGE, highest);
+    for (const { key, points } of EVENT.scoring) {
+      for (const wrong of [points + 1, -1])
+        await expect(score(JUDGE, { ...highest, [key]: wrong }), key).rejects.toThrow(/check/);
+      await expect(score(JUDGE, { ...highest, [key]: null }), key).rejects.toThrow(/null value/);
+    }
+  });
+  it("takes marks only for a version that was handed in, and shows the newest", async () => {
+    await expect(score(JUDGE, MARKS, 2)).rejects.toThrow(/not_handed_in/);
+    await expect(score(JUDGE, MARKS, 1, MEENA)).rejects.toThrow(/not_handed_in/);
+    await score(JUDGE);
+    await handIn(2);
+    expect((await desk(JUDGE)).teams[0]).toMatchObject({
+      submission: { version: 2 },
+      scores: [{ version: 1 }],
+    });
+  });
+  it("opens project files to a judge, but lets them change none", async () => {
+    const path = `${await teamId(ASHA)}/slides/00000000-0000-4000-8000-000000000001.pdf`;
+    await db.owner("insert into storage.objects (bucket_id, name) values ('projects', $1)", [path]);
+    expect(await count(JUDGE, "storage.objects")).toBe(1);
+    await db.as(JUDGE, "delete from storage.objects").catch(() => {});
+    expect(await db.owner("select 1 from storage.objects")).toHaveLength(1);
+  });
 });

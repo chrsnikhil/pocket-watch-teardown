@@ -111,7 +111,7 @@ Milestones can arrive in any order, so parts already earned are listed, and the 
 Push times from GitHub's `/repos/{owner}/{repo}/activity`, never commit dates, drawn on a three-day line. Teams with a single push, or most work in the last hour, are marked for a person to look at. The site never disqualifies a team.
 
 ### 6.5 Submission
-- Required: project name, one line, the problem, live link, public repository, slides (PDF or PowerPoint, up to 5 MB) and project ZIP (up to 10 MB). Optional: demo video link.
+- Required: project name, one line, the problem, live link, public repository, and slides (PDF or PowerPoint, up to 5 MB). Optional: demo video link and project ZIP (up to 10 MB), because the rules page asks only for the repository.
 - Words are saved while typing, field by field, so teammates can write at the same time. Without a connection they wait on the device.
 - Files are checked before they are sent: the real type, the size, `node_modules`, and `.env` files with secret keys.
 - Any member can hand in, as often as they like. Every version's details are kept; only the newest files are stored. The last version before the deadline counts.
@@ -125,7 +125,10 @@ Push times from GitHub's `/repos/{owner}/{repo}/activity`, never commit dates, d
 - Teams that asked for a mentor in the form are listed until one looks after them. That mentor sees their phone number at any time.
 - Removing a mentor puts their questions back in the list and frees their teams.
 - Mentors see nothing else of the organisers' site.
-- Not built yet: judging, results and certificates. Scoring is working product 30, idea 25, code and steady progress 20, design 15, presentation 10.
+- Judges see the newest version of every project handed in, its files, the track's problem and the daily check-ins, and nothing private. They give whole marks for the five published criteria: working product 30, idea 25, code and steady progress 20, design 15, presentation 10. They may add a note for the organisers.
+- Marks remember the version they were given for. When a team hands in again, its judges are told to look again.
+- Judges see only their own marks. Admins see everybody's, and a ranking by the average of the judges' totals.
+- Not built yet: publishing results, and certificates.
 
 ### 6.7 Tracks page
 One tall cabinet with a single drive shaft. Scrolling travels down it, past one machine per track that the reader can work. All of them are calculated, not played back:
@@ -215,7 +218,7 @@ Usage figures are estimates. File storage runs out first, at about 62 teams; abo
 | Built, 28 December | Conversations with mentors, waiting dial, chime, teams to look after, invitations that explain themselves, a preview with its own database |
 | Built, 26 December | Event and tracks pages, team codes, check-in, ID card, submissions, mentors' page, organisers' site, high contrast |
 | Before 29 December | Both sites online, real teams added, codes sent |
-| After 31 December | Judging, results, certificates, winner cards. Team watch and rhythm if wanted |
+| After 31 December | Published results, certificates, winner cards. Team watch and rhythm if wanted |
 
 ## 13. Still open
 

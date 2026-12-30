@@ -72,7 +72,7 @@ export const TEXTS: readonly TextPart[] = [
   {
     key: "repo_url",
     label: "Code link",
-    hint: "A public GitHub or GitLab repository with a README.",
+    hint: "A GitHub or GitLab repository with a README. Make it public, or the judges cannot open it.",
     max: 300,
     kind: "link",
   },
@@ -93,6 +93,7 @@ export interface FilePart {
   hint: string;
   max: number;
   types: Record<string, string>;
+  optional?: true;
 }
 const MB = 1024 * 1024;
 export const FILES: readonly FilePart[] = [
@@ -110,14 +111,15 @@ export const FILES: readonly FilePart[] = [
   {
     key: "zip",
     label: "Project ZIP",
-    hint: "Your code, up to 10 MB, without node_modules.",
+    hint: "Not needed, because the code link is enough. Up to 10 MB, without node_modules.",
     max: 10 * MB,
     types: { zip: "application/zip" },
+    optional: true,
   },
 ];
 
 /** Everything that must be there before a project can be handed in, in the order a team meets it. */
-export const REQUIRED = [...TEXTS.filter((t) => !t.optional), ...FILES];
+export const REQUIRED = [...TEXTS, ...FILES].filter((part) => !part.optional);
 export const isDone = (p: HandedIn, key: keyof HandedIn) => !!p[key];
 export const missing = (p: HandedIn) => REQUIRED.filter(({ key }) => !isDone(p, key));
 /** The names of the parts that differ, for "you have changed ... since". */

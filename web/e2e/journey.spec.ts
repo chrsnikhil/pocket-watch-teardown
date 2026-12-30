@@ -14,12 +14,14 @@ const TEAM = "Browser Test Team";
 const TRACK = "Student Innovation";
 const LINE = "Wrote the browser tests";
 const MENTOR = "browser.mentor@example.com";
+const JUDGE = "browser.judge@example.com";
 const PASSWORDS = {
   one: "first wheel 41",
   two: "second wheel 42",
   mentor: "a mentor's long phrase",
+  judge: "a judge's long phrase",
 };
-const people = {} as Record<"admin" | "mentor" | "one" | "two", Page>;
+const people = {} as Record<"admin" | "mentor" | "judge" | "one" | "two", Page>;
 let code = "";
 let invitation = "";
 let times = { start: "", deadline: "" };
@@ -78,7 +80,8 @@ async function removeOldTeam(admin: Page) {
 
 test.beforeAll(async ({ browser }, info) => {
   for (const who of ["one", "two"] as const) people[who] = await device(browser, info, SITE);
-  for (const who of ["admin", "mentor"] as const) people[who] = await device(browser, info, DESK);
+  for (const who of ["admin", "mentor", "judge"] as const)
+    people[who] = await device(browser, info, DESK);
   await signInToPreview(people.admin, "admin");
 });
 test.afterAll(async () => {
@@ -267,6 +270,13 @@ test("a team fills in its project, sends the files and hands in", async () => {
   await one.getByLabel("Project name").click();
   await expect(saved).toHaveText("All changes saved.");
 
+  await file("Slides").setInputFiles({
+    name: "slides.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
+  });
+  await expect(one.getByText("slides.pdf")).toBeVisible();
+  await expect(one.getByText("6 of 6")).toBeVisible(); // a ZIP is welcome, not needed
   await file("Project ZIP").setInputFiles({
     name: "code.zip",
     mimeType: "application/zip",
@@ -279,13 +289,6 @@ test("a team fills in its project, sends the files and hands in", async () => {
     buffer: zip("index.html", "README.md"),
   });
   await expect(one.getByText("code.zip")).toBeVisible();
-  await file("Slides").setInputFiles({
-    name: "slides.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
-  });
-  await expect(one.getByText("slides.pdf")).toBeVisible();
-  await expect(one.getByText("7 of 7")).toBeVisible();
   await one.getByRole("button", { name: "Hand in the project" }).click();
   await expect(one.getByText("Version 1 is in.")).toBeVisible();
 
@@ -303,6 +306,71 @@ test("a team fills in its project, sends the files and hands in", async () => {
     .first()
     .click();
   expect((await readFile(await (await saving).path())).subarray(0, 5).toString()).toBe("%PDF-");
+});
+
+test("an invited judge scores the project, and hears of a newer version", async () => {
+  test.setTimeout(75_000);
+  const { admin, judge, two } = people;
+  await admin.goto("/event");
+  await admin.getByLabel("Name", { exact: true }).fill("Browser Judge");
+  await admin.getByLabel("Email", { exact: true }).fill(JUDGE);
+  await admin.getByRole("radio", { name: "Judge" }).check();
+  await admin.getByRole("button", { name: "Make an invitation" }).click();
+  await admin.getByRole("button", { name: "Copy the message" }).click();
+  await expect(admin.getByRole("button", { name: "Copied" })).toBeVisible();
+  await judge.goto(/http\S+\/invite#\S+/.exec(await clipboard(admin))![0]);
+  await expect(judge.getByRole("heading", { name: "Welcome, Browser Judge" })).toBeVisible();
+  await judge.getByLabel("Choose a password").fill(PASSWORDS.judge);
+  await judge.getByRole("button", { name: "Open the desk" }).click();
+  await expect(judge).toHaveURL(`${DESK}/judging`);
+  for (const path of ["/", "/projects", "/help", "/add", "/event"]) {
+    await judge.goto(path);
+    await expect(judge, path).toHaveURL(`${DESK}/judging`);
+  }
+
+  await judge.getByRole("button", { name: /^Canteen Queue/ }).click();
+  await expect(judge.getByRole("link", { name: /github\.com\/example/ })).toBeVisible();
+  const saving = judge.waitForEvent("download");
+  await judge.getByRole("button", { name: /slides\.pdf/ }).click();
+  expect((await readFile(await (await saving).path())).subarray(0, 5).toString()).toBe("%PDF-");
+  await judge.getByText("Daily check-ins").click();
+  await expect(judge.getByText(LINE)).toBeVisible();
+  for (const [name, mark] of [
+    ["Working product", "31"],
+    ["Idea and usefulness", "20"],
+    ["Code and steady progress", "15"],
+    ["Design", "10"],
+    ["Presentation", "7"],
+  ])
+    await judge.getByLabel(name).fill(mark);
+  await judge.getByRole("button", { name: "Save the marks" }).click();
+  await expect(
+    judge.getByText("Working product: write a whole number from 0 to 30."),
+  ).toBeVisible();
+  await judge.getByLabel("Working product").fill("25");
+  await judge.getByLabel("Note for the organisers").fill("Try it on a phone");
+  await judge.getByRole("button", { name: "Save the marks" }).click();
+  await expect(judge.getByRole("button", { name: "Saved" })).toBeDisabled();
+  await expect(judge.getByText("Results")).toHaveCount(0);
+
+  await admin.goto("/judging");
+  const line = admin.getByRole("row", { name: new RegExp(TEAM) });
+  await expect(line.getByRole("cell", { name: "77" })).toHaveCount(2); // the average, and this judge's own total
+  await admin.getByRole("button", { name: /^Canteen Queue/ }).click();
+  await expect(admin.getByText("Note by Browser Judge:")).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Save the marks" })).toHaveCount(0);
+
+  await two.goto("/me#project");
+  await two.getByLabel("In one line").fill("Shows the canteen queue, minute by minute.");
+  await two.getByRole("button", { name: "Hand in again" }).click();
+  await expect(two.getByText("Version 3 is in.")).toBeVisible();
+  await judge.reload();
+  await expect(judge.getByText("New version, look again")).toBeVisible();
+  await judge.getByRole("button", { name: /^Canteen Queue/ }).click();
+  await expect(judge.getByLabel("Working product")).toHaveValue("25");
+  await judge.getByRole("button", { name: "Save the marks" }).click();
+  await expect(judge.getByText("77 of 100").first()).toBeVisible();
+  await expect(judge.getByText("New version, look again")).toHaveCount(0);
 });
 
 test("a new mentor joins by invitation, and a used link leads people in", async () => {
@@ -476,14 +544,18 @@ test("news reaches students with links they can tap, and can be withdrawn", asyn
   await expect(posted).toHaveCount(0);
 });
 
-test("removing the team and the mentor removes their files and their way in", async () => {
-  const { admin, mentor, two } = people;
+test("removing the team, the mentor and the judge removes their files and their way in", async () => {
+  const { admin, mentor, judge, two } = people;
   await removeOldTeam(admin);
   await two.goto("/me");
   await expect(two.getByRole("heading", { name: "Your place has changed" })).toBeVisible();
   await admin.goto("/event");
   await admin.getByRole("button", { name: "Remove Browser Mentor as mentor" }).click();
   await expect(admin.getByText(MENTOR)).toHaveCount(0);
+  await admin.getByRole("button", { name: "Remove Browser Judge as judge" }).click();
+  await expect(admin.getByText(JUDGE)).toHaveCount(0);
+  await judge.goto("/judging");
+  await expect(judge).toHaveURL(`${DESK}/sign-in`);
   await mentor.goto("/help");
   await expect(mentor).toHaveURL(`${DESK}/sign-in`);
   await mentor.goto(invitation);
